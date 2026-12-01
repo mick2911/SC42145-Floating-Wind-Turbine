@@ -13,11 +13,11 @@ title('Q1.1: Open-Loop Bode of -G_{11}(s)');
 
 %% Q1.2: PID controller, loop transfer function, sensitivity functions
 s  = tf('s');
-Kp = 2;          % proportional gain (tune)
-Ki = 0.9;        % integral gain (tune)
-%Kd = 0.1;        % derivative gain (tune)
-%Tf = 0.01;       % derivative filter time constant (makes K proper)
-K  = Kp + Ki/s;   % PI with filtered derivative
+Kp = 5.5;          % proportional gain (tune)
+Ki = 1.2;        % integral gain (tune)
+Kd = 12;        % derivative gain (tune)
+Tf = 0.04;       % derivative filter time constant (makes K proper)
+K  = Kp + Ki/s + Kd*s/(Tf*s + 1);   % PI with filtered derivative
 
 L = minreal(G_siso * K);   % loop transfer function (cancels exact pole-zero pairs)
 S = feedback(1, L);         % sensitivity:               S = 1/(1+L)
