@@ -13,13 +13,13 @@ title('Q1.1: Open-Loop Bode of -G_{11}(s)');
 
 %% Q1.2: PID controller, loop transfer function, sensitivity functions
 s  = tf('s');
-Kp = 1;          % proportional gain (tune)
-Ki = 0.1;        % integral gain (tune)
-Kd = 0.1;        % derivative gain (tune)
+Kp = 2;          % proportional gain (tune)
+Ki = 0.9;        % integral gain (tune)
+%Kd = 0.1;        % derivative gain (tune)
 %Tf = 0.01;       % derivative filter time constant (makes K proper)
-K  = Kp + Ki/s + Kd*s;   % PID with filtered derivative
+K  = Kp + Ki/s;   % PI with filtered derivative
 
-L = minreal(-G_siso * K);   % loop transfer function (cancels exact pole-zero pairs)
+L = minreal(G_siso * K);   % loop transfer function (cancels exact pole-zero pairs)
 S = feedback(1, L);         % sensitivity:               S = 1/(1+L)
 T = feedback(L, 1);         % complementary sensitivity: T = L/(1+L)
 
@@ -95,3 +95,5 @@ legend('L', 'Location', 'best');
 linkaxes([ax1 ax2], 'x');
 sgtitle(sprintf('GM = %.1f dB,  PM = %.1f°,  \\omega_c = %.3f,  \\omega_B = %.3f,  \\omega_{BT} = %.3f rad/s', ...
     GmdB, Pm, wc, wB, wBT));
+
+simWind(FWT, K, 'step')
