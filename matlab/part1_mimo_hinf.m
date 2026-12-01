@@ -1,24 +1,19 @@
-function [RGA0, RGA06pi, RGA06piMagnitude] = part1_mimo_hinf()
+clear; clc; close all;
 script_dir = fileparts(mfilename('fullpath'));
-data = load(fullfile(script_dir, 'data', 'Assignment_Data_SC42145_2026.mat'), 'FWT');
-G = data.FWT(:, 1:2);
+addpath(fullfile(script_dir, 'functions'));
+load(fullfile(script_dir, 'data', 'Assignment_Data_SC42145_2026.mat'));
 
-assert(size(G, 1) == size(G, 2), 'G must be square to compute the RGA.');
+G = FWT(:, 1:2);          % 2x2 plant: inputs [beta; tau_e], outputs [omega_r; z]
 
-w0 = 0;
-w1 = 0.6 * pi;
+% Q1: RGA at w = 0 and w = 0.3 * 2 * pi rad/s
+G0 = evalfr(G, 0);
+RGA_0 = G0 .* inv(G0).'
 
-G0 = evalfr(G, 1i * w0);
-G1 = evalfr(G, 1i * w1);
+wb = 0.3 * 2 * pi;        % 1.8850 rad/s
+G_wb = evalfr(G, 1j*wb);
+RGA_wb = G_wb .* inv(G_wb).'
+abs_RGA_wb = abs(RGA_wb)
 
-RGA0 = G0 .* inv(G0).';
-RGA06pi = G1 .* inv(G1).';
-RGA06piMagnitude = abs(RGA06pi);
-
-fprintf('--- RGA at w = 0 rad/s ---\n');
-disp(RGA0);
-fprintf('--- RGA at w = 0.6*pi (%.4f rad/s) ---\n', w1);
-disp(RGA06pi);
-fprintf('--- Magnitude of RGA at w = 0.6*pi ---\n');
-disp(RGA06piMagnitude);
-end
+% Q2: MIMO poles and zeros
+p_mimo = pole(G)
+z_mimo = tzero(G)
