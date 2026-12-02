@@ -17,3 +17,28 @@ abs_RGA_wb = abs(RGA_wb)
 % Q2: MIMO poles and zeros
 p_mimo = pole(G)
 z_mimo = tzero(G)
+
+% Q2: MIMO pole-zero map
+figure;
+pzmap(G);
+grid on;
+title('Pole-zero map of G (MIMO: poles and transmission zeros)');
+
+% ----------------------------------------------------------
+% Q3: H-infinity loop-shaping controller
+% ----------------------------------------------------------
+% design W_p 
+
+s = tf('s')
+w_b11 = 0.3; % desired closed-loop bandwith
+A_11 = 1/1000; % desired low-freq distrubance attenuation
+M_11 = 2.6; % desired H-inf norm
+
+w_p11 = (s/M_11 + w_b11)/(s + w_b11*A_11);
+
+Wp = [w_p11  0; 0 0.1]; %sensivity weights
+
+w_u22 = (6e-3*s^2 + 7e-4*s + 5e-5) / (s^2 + 14e-4*s + 1e-6);
+Wu = [0.01  0; 0  w_u22]; % 
+Wt = [] %empty weight no restrictions given in assignment
+
