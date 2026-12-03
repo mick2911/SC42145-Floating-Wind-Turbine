@@ -1,0 +1,94 @@
+clear; clc; close all;
+script_dir = fileparts(mfilename('fullpath'));
+addpath(fullfile(script_dir, 'functions'));
+load(fullfile(script_dir, 'data', 'Assignment_Data_SC42145_2026.mat'));
+
+G = FWT(:, 1:2);          % 2x2 plant: inputs [beta; tau_e], outputs [omega_r; z]
+Gmin = minreal(G);
+
+% design W_p 
+
+s = tf('s')
+w_b11 = 0.3; % desired closed-loop bandwith
+A_11 = 1/1000; % desired low-freq distrubance attenuation
+M_11 = 2.6; % desired H-inf norm
+
+w_p11 = (s/M_11 + w_b11)/(s + w_b11*A_11);
+
+Wp = [w_p11  0; 0 0.1]; % sensivity performance weights
+
+w_u22 = (6e-3*s^2 + 7e-4*s + 5e-5) / (s^2 + 14e-4*s + 1e-6);
+Wu = [0.01  0; 0  w_u22]; % input performance weights
+Wt = []; %empty weight no restrictions given in assignment
+
+% Q6: generalized plant P (mixed sensitivity, no W_T)
+
+
+% Create the Gen. Plant by drawing the block diagram in matlab code
+
+% Create the plant block G
+Gc = ss(G);                       % copy so we don't overwrite G's signal names
+Gc.InputName  = 'u';              % u(1)=beta, u(2)=tau_e
+Gc.OutputName = 'y';              % 
+
+% now create the weight blocks Wu and Wp
+Wp_blk = ss(Wp);  Wp_blk.InputName = 'v';  Wp_blk.OutputName = 'zp';
+Wu_blk = ss(Wu);  Wu_blk.InputName = 'u';  Wu_blk.OutputName = 'zu';
+
+% create the sum junction in the block diagram
+Sum = sumblk('v = w + y', 2);     % v = w + G u, as in the slide
+
+%
+P = connect(Gc, Wp_blk, Wu_blk, Sum, {'w','u'}, {'zp','zu','v'});
+P.StateName(6:8) = {'x_wp11','x_wu22a','x_wu22b'};
+P
+
+size(P)        % 6 outputs [z1; z2; v], 4 inputs [w; u]
+order(P)       % expect 5 (G) + 1 (w_p11) + 2 (w_u22) = 8 states
+
+%% Fixed-structure MIMO controller (hinfstruct)
+s = tf('s');
+
+% Tunable parameters (initial value 1)
+Kp1 = realp('Kp1', 1);  Ki1 = realp('Ki1', 1);
+Kd1 = realp('Kd1', 1);  Tf1 = realp('Tf1', 1);  Tf1.Minimum = 1e-3;
+Kp3 = realp('Kp3', 1);  Kd3 = realp('Kd3', 1);
+Tf3 = realp('Tf3', 1);  Tf3.Minimum = 1e-3;
+
+C_struct1 = Kp1 + Ki1/s + (Kd1*s)/(Tf1*s + 1);   % Omega -> beta
+C_struct3 = Kp3 + (Kd3*s)/(Tf3*s + 1);           % Omega -> tau_e
+
+K_struct = [C_struct1  0;
+            C_struct3  0];   
+
+% Closed loop from w to [z1; z2] with the tunable controller inside
+Wp_con = Wp;           Wp_con.u = 'v';   Wp_con.y = 'z1';
+Wu_con = Wu;           Wu_con.u = 'u';   Wu_con.y = 'z2';
+G_con  = FWT(:,1:2);   G_con.u  = 'u';   G_con.y  = 'y_nom';
+K_con  = K_struct;     K_con.u  = 'v';   K_con.y  = 'u';
+
+Sum_con    = sumblk('v = y_nom + w', 2);
+P_con_hinf = connect(G_con, Wp_con, Wu_con, K_con, Sum_con, {'w'}, {'z1','z2'});
+
+% Structured H-infinity synthesis
+opt = hinfstructOptions('Display', 'final', 'RandomStart', 20);
+N_mimo_struct = hinfstruct(P_con_hinf, opt);
+
+% Extract tuned gains
+Kp1 = N_mimo_struct.Blocks.Kp1.Value;
+Ki1 = N_mimo_struct.Blocks.Ki1.Value;
+Kd1 = N_mimo_struct.Blocks.Kd1.Value;
+Tf1 = N_mimo_struct.Blocks.Tf1.Value;
+Kp3 = N_mimo_struct.Blocks.Kp3.Value;
+Kd3 = N_mimo_struct.Blocks.Kd3.Value;
+Tf3 = N_mimo_struct.Blocks.Tf3.Value;
+table(Kp1, Ki1, Kd1, Tf1, Kp3, Kd3, Tf3);
+
+K_mimo_struct = [Kp1 + Ki1/s + (Kd1*s)/(Tf1*s + 1),  0;
+    Kp3 + (Kd3*s)/(Tf3*s + 1),          0];
+
+figure; bodemag(K_mimo_struct, {1e-5, 1e3}); grid on;   % 2x2 grid of |K_ij(jw)|
+title('Optimal H_\infty controller K');
+
+figure;
+simWind(FWT, K_mimo_struct, 'step')

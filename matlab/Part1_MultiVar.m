@@ -61,20 +61,71 @@ w_u22 = (6e-3*s^2 + 7e-4*s + 5e-5) / (s^2 + 14e-4*s + 1e-6);
 Wu = [0.01  0; 0  w_u22]; % input performance weights
 Wt = []; %empty weight no restrictions given in assignment
 
+figure;
+bodemag(1/w_p11, 'b', 1/Wu(2,2), 'r', tf(1/0.1), 'b--', tf(1/0.01), 'r--');
+grid on;
+legend('1/|w_{P11}| (bound on S_{11})', '1/|w_{u22}| (bound on KS, \tau_e)', ...
+    '1/|w_{P22}| (bound on S_{22})', '1/|w_{u11}| (bound on KS, \beta)', ...
+    'Location', 'best');
+title('Inverse performance weights');
+
 % Q6: generalized plant P (mixed sensitivity, no W_T)
+% Create the Gen. Plant by drawing the block diagram in matlab code
+
+% Create the plant block G
 Gc = ss(G);                       % copy so we don't overwrite G's signal names
 Gc.InputName  = 'u';              % u(1)=beta, u(2)=tau_e
-Gc.OutputName = 'y';
+Gc.OutputName = 'y';              % 
 
-Wp_blk = ss(Wp);  Wp_blk.InputName = 'v';  Wp_blk.OutputName = 'z1';
-Wu_blk = ss(Wu);  Wu_blk.InputName = 'u';  Wu_blk.OutputName = 'z2';
+% now create the weight blocks Wu and Wp
+Wp_blk = ss(Wp);  Wp_blk.InputName = 'v';  Wp_blk.OutputName = 'zp';
+Wu_blk = ss(Wu);  Wu_blk.InputName = 'u';  Wu_blk.OutputName = 'zu';
 
+% create the sum junction in the block diagram
 Sum = sumblk('v = w + y', 2);     % v = w + G u, as in the slide
 
-P = connect(Gc, Wp_blk, Wu_blk, Sum, {'w','u'}, {'z1','z2','v'});
+%
+P = connect(Gc, Wp_blk, Wu_blk, Sum, {'w','u'}, {'zp','zu','v'});
+P.StateName(6:8) = {'x_wp11','x_wu22a','x_wu22b'};
 P
 
 size(P)        % 6 outputs [z1; z2; v], 4 inputs [w; u]
 order(P)       % expect 5 (G) + 1 (w_p11) + 2 (w_u22) = 8 states
 
-[K, CL, gamma, info] = hinfsyn(P, 2, 2);   % 2 measurements (v), 2 controls (u)
+%% Q7: H-infinity controller and generalized Nyquist plot
+[K, CL, gamma] = hinfsyn(P, 2, 2);   % 2 measurements (v), 2 controls (u)
+K_tf = minreal(zpk(K))               % 2x2 matrix of transfer functions, factored form
+gamma                                 % < 1 -> all weighted specs met
+order(K)                              % controller states
+order(P)                              % generalized plant states
+
+
+figure; bodemag(K, {1e-5, 1e3}); grid on;   % 2x2 grid of |K_ij(jw)|
+title('Optimal H_\infty controller K');
+hsvd(K)                            % Hankel singular values: how many states really matter
+
+
+L = -G*K;                             % slide convention v = w + G u  ->  L = -G K
+
+% det(I + L(jw)) over frequency
+w   = logspace(-6, 4, 20000);
+Ljw = freqresp(L, w);
+d   = zeros(size(w));
+for k = 1:numel(w)
+    d(k) = det(eye(2) + Ljw(:,:,k));
+end
+
+figure; hold on; grid on;
+plot(real(d),  imag(d), 'b');         % omega > 0
+plot(real(d), -imag(d), 'b--');       % omega < 0 (mirror image)
+plot(0, 0, 'r+', 'MarkerSize', 12, 'LineWidth', 2);
+axis([-5 2 -2 2]); axis square;
+xlabel('Re'); ylabel('Im');
+title('Generalized Nyquist plot: det(I + L(j\omega))');
+
+% Checks
+unstable_poles_K = sum(real(pole(K)) > 0)   % open-loop RHP poles of L (G is stable)
+isstable(feedback(L, eye(2)))               % 1 -> closed loop internally stable
+
+figure;
+simWind(FWT, K, 'step')
