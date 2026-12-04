@@ -49,8 +49,8 @@ title('Pole-zero map of G (MIMO: poles and transmission zeros)');
 % design W_p 
 
 s = tf('s')
-w_b11 = 0.3; % desired closed-loop bandwith
-A_11 = 1/1000; % desired low-freq distrubance attenuation
+w_b11 = 0.3 * 2 * pi; % desired closed-loop bandwidth (0.3 Hz in rad/s)
+A_11 = 1/10000; % desired low-freq distrubance attenuation (10^-4)
 M_11 = 2.6; % desired H-inf norm
 
 w_p11 = (s/M_11 + w_b11)/(s + w_b11*A_11);

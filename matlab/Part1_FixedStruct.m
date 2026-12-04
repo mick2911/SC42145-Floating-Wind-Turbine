@@ -9,8 +9,8 @@ Gmin = minreal(G);
 % design W_p 
 
 s = tf('s')
-w_b11 = 0.3; % desired closed-loop bandwith
-A_11 = 1/1000; % desired low-freq distrubance attenuation
+w_b11 = 0.3 * 2 * pi; % desired closed-loop bandwidth (0.3 Hz in rad/s)
+A_11 = 1/10000; % desired low-freq distrubance attenuation (10^-4)
 M_11 = 2.6; % desired H-inf norm
 
 w_p11 = (s/M_11 + w_b11)/(s + w_b11*A_11);
@@ -71,8 +71,10 @@ Sum_con    = sumblk('v = y_nom + w', 2);
 P_con_hinf = connect(G_con, Wp_con, Wu_con, K_con, Sum_con, {'w'}, {'z1','z2'});
 
 % Structured H-infinity synthesis
+rng(0);
 opt = hinfstructOptions('Display', 'final', 'RandomStart', 20);
-N_mimo_struct = hinfstruct(P_con_hinf, opt);
+[N_mimo_struct, gam] = hinfstruct(P_con_hinf, opt);
+fprintf('Peak gain (gamma) = %.4f\n', gam);
 
 % Extract tuned gains
 Kp1 = N_mimo_struct.Blocks.Kp1.Value;
@@ -82,13 +84,13 @@ Tf1 = N_mimo_struct.Blocks.Tf1.Value;
 Kp3 = N_mimo_struct.Blocks.Kp3.Value;
 Kd3 = N_mimo_struct.Blocks.Kd3.Value;
 Tf3 = N_mimo_struct.Blocks.Tf3.Value;
-table(Kp1, Ki1, Kd1, Tf1, Kp3, Kd3, Tf3);
+disp(table(Kp1, Ki1, Kd1, Tf1, Kp3, Kd3, Tf3));
 
 K_mimo_struct = [Kp1 + Ki1/s + (Kd1*s)/(Tf1*s + 1),  0;
     Kp3 + (Kd3*s)/(Tf3*s + 1),          0];
 
 figure; bodemag(K_mimo_struct, {1e-5, 1e3}); grid on;   % 2x2 grid of |K_ij(jw)|
-title('Optimal H_\infty controller K');
+title('Fixed-structure H_\infty controller K_{mimo\_struct}');
 
 figure;
 simWind(FWT, K_mimo_struct, 'step')

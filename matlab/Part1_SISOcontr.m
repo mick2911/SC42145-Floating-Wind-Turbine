@@ -59,10 +59,10 @@ legend('Poles', 'Zeros', 'Location', 'best');
 
 %% Q1.2: PID controller, loop transfer function, sensitivity functions
 s  = tf('s');
-Kp = 5.5;          % proportional gain (tune)
+Kp = 4.8;          % proportional gain (tune)
 Ki = 1.2;        % integral gain (tune)
 Kd = 12;        % derivative gain (tune)
-Tf = 0.04;       % derivative filter time constant (makes K proper)
+Tf = 0.25;       % derivative filter time constant (makes K proper)
 K  = Kp + Ki/s + Kd*s/(Tf*s + 1);   % PI with filtered derivative
 
 L = minreal(G_siso * K);   % loop transfer function (cancels exact pole-zero pairs)
