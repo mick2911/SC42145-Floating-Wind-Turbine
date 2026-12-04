@@ -88,6 +88,7 @@ disp(table(Kp1, Ki1, Kd1, Tf1, Kp3, Kd3, Tf3));
 
 K_mimo_struct = [Kp1 + Ki1/s + (Kd1*s)/(Tf1*s + 1),  0;
     Kp3 + (Kd3*s)/(Tf3*s + 1),          0];
+K_mimo_struct
 
 figure; bodemag(K_mimo_struct, {1e-5, 1e3}); grid on;   % 2x2 grid of |K_ij(jw)|
 title('Fixed-structure H_\infty controller K_{mimo\_struct}');

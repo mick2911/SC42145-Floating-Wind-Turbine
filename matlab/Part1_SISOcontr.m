@@ -65,14 +65,11 @@ Kd = 12;        % derivative gain (tune)
 Tf = 0.25;       % derivative filter time constant (makes K proper)
 K  = Kp + Ki/s + Kd*s/(Tf*s + 1);   % PI with filtered derivative
 
+figure; bodemag(K, {1e-5, 1e3}); grid on;
+
 L = minreal(G_siso * K);   % loop transfer function (cancels exact pole-zero pairs)
 S = feedback(1, L);         % sensitivity:               S = 1/(1+L)
 T = feedback(L, 1);         % complementary sensitivity: T = L/(1+L)
-
-%% Bode plots of L, S, T
-figure; bode(L); grid on; title('Bode of L(s) = G(s)K(s)');
-figure; bode(S); grid on; title('Bode of S(s) = 1/(1+L(s))');
-figure; bode(T); grid on; title('Bode of T(s) = L(s)/(1+L(s))');
 
 %% Stability margins of L
 figure; margin(L); grid on;            % Bode with GM, PM and crossovers marked
@@ -106,21 +103,21 @@ figure;
 
 % --- Magnitude ---
 ax1 = subplot(2,1,1); hold on; grid on;
-plot(w, magL, 'LineWidth', 1.2);
-plot(w, magS, 'LineWidth', 1.2);
-plot(w, magT, 'LineWidth', 1.2);
+plot(w, magL, 'LineWidth', 1.2, 'DisplayName', 'L');
+plot(w, magS, 'LineWidth', 1.2, 'DisplayName', 'S');
+plot(w, magT, 'LineWidth', 1.2, 'DisplayName', 'T');
 set(ax1, 'XScale', 'log');
 yline(0,   'k-',  'HandleVisibility', 'off');
 yline(lvl, 'k:',  '-3 dB', 'HandleVisibility', 'off');
-if isfinite(wc),  xline(wc,  '--', sprintf('\\omega_c = %.3f',    wc),  'HandleVisibility', 'off'); end
-if isfinite(wB),  xline(wB,  '-.', sprintf('\\omega_B = %.3f',    wB),  'HandleVisibility', 'off'); end
-if isfinite(wBT), xline(wBT, ':',  sprintf('\\omega_{BT} = %.3f', wBT), 'HandleVisibility', 'off'); end
+if isfinite(wc),  xline(wc,  '--', '\omega_c',    'HandleVisibility', 'off'); end
+if isfinite(wB), xline(wB, '-.', '\omega_B', 'LabelHorizontalAlignment', 'left', 'HandleVisibility', 'off'); end
+if isfinite(wBT), xline(wBT, ':',  '\omega_{BT}', 'HandleVisibility', 'off'); end
 if isfinite(Wcg)                                    % gain margin: distance from |L| to 0 dB at w180
     plot([Wcg Wcg], [-GmdB 0], 'k-', 'LineWidth', 2, 'HandleVisibility', 'off');
     text(Wcg, -GmdB/2, sprintf('  GM = %.1f dB', GmdB));
 end
 ylabel('Magnitude (dB)');
-legend('L', 'S', 'T', 'Location', 'best');
+legend('show', 'Location', 'southwest');
 
 % --- Phase of L ---
 ax2 = subplot(2,1,2); hold on; grid on;
@@ -142,4 +139,5 @@ linkaxes([ax1 ax2], 'x');
 sgtitle(sprintf('GM = %.1f dB,  PM = %.1f°,  \\omega_c = %.3f,  \\omega_B = %.3f,  \\omega_{BT} = %.3f rad/s', ...
     GmdB, Pm, wc, wB, wBT));
 
+figure;
 simWind(FWT, K, 'step')
