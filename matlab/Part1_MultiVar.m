@@ -130,20 +130,38 @@ legend('|S_{11}|', '1/|w_{P11}|', ...
     'Location', 'southeast')
 
 % det(I + L(jw)) over frequency
-w   = logspace(-6, 4, 80000);
+w   = sort(unique([logspace(-5, 3, 4000), linspace(3.2, 3.6, 4000), linspace(0.18, 0.22, 1000)]));
 Ljw = freqresp(L, w);
 d   = zeros(size(w));
 for k = 1:numel(w)
     d(k) = det(eye(2) + Ljw(:,:,k));
 end
 
-figure; hold on; grid on;
-plot(real(d),  imag(d), 'b');         % omega > 0
-plot(real(d), -imag(d), 'b--');       % omega < 0 (mirror image)
-plot(0, 0, 'r+', 'MarkerSize', 12, 'LineWidth', 2);
-axis([-25 5 -20 20]); axis square;
+figure;
+light_blue = [0.00 0.60 0.88];
+
+subplot(1, 2, 1); hold on; grid on;
+plot(real(d),  imag(d), 'b-', 'LineWidth', 1.5);
+plot(real(d), -imag(d), '--', 'Color', light_blue, 'LineWidth', 1.4);
+plot(0, 0, 'r+', 'MarkerSize', 10, 'LineWidth', 2.0);
 xlabel('Re'); ylabel('Im');
-title('Generalized Nyquist plot: det(I + L(j\omega))');
+title('Generalized Nyquist plot');
+legend('\omega \geq 0', '\omega < 0', 'Origin (0,0)', 'Location', 'northwest');
+xlim([-50, 200]); ylim([-150, 150]);
+
+subplot(1, 2, 2); hold on; grid on;
+plot(real(d),  imag(d), 'b-', 'LineWidth', 1.5);
+plot(real(d), -imag(d), '--', 'Color', light_blue, 'LineWidth', 1.4);
+plot(0, 0, 'r+', 'MarkerSize', 10, 'LineWidth', 2.0);
+idx_arr = find(abs(d) < 3 & w > 1.5, 1, 'first');
+if ~isempty(idx_arr) && idx_arr < numel(d)
+    quiver(real(d(idx_arr)), imag(d(idx_arr)), ...
+        real(d(idx_arr+5) - d(idx_arr)), imag(d(idx_arr+5) - d(idx_arr)), ...
+        0, 'b', 'LineWidth', 1.6, 'MaxHeadSize', 2, 'HandleVisibility', 'off');
+end
+xlabel('Re'); ylabel('Im');
+title('Zoomed around origin');
+xlim([-25, 15]); ylim([-20, 20]);
 
 % Checks
 unstable_poles_K = sum(real(pole(K)) > 0)   % open-loop RHP poles of L (G is stable)
