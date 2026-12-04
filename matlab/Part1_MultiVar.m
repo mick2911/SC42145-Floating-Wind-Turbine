@@ -105,7 +105,29 @@ title('Optimal H_\infty controller K');
 hsvd(K)                            % Hankel singular values: how many states really matter
 
 
-L = -G*K;                             % slide convention v = w + G u  ->  L = -G K
+L = minreal(-G*K);                             % slide convention v = w + G u  ->  L = -G K
+S = feedback(eye(2), L)
+KS = minreal(K*S);                 % w -> u   (u = K v, v = S w)
+
+
+w   = logspace(-5, 2, 2000);
+mag = @(sys) 20*log10(squeeze(abs(freqresp(sys, w))));
+c   = lines(2);
+
+figure; hold on
+plot(w, mag(S(1,1)),     '-',  'Color', c(1,:), 'LineWidth', 1.5)
+plot(w, mag(1/Wp(1,1)),  '--', 'Color', c(1,:))
+plot(w, mag(KS(2,1)),    '-',  'Color', c(2,:), 'LineWidth', 1.5)
+plot(w, mag(1/Wu(2,2)),  '--', 'Color', c(2,:))
+hold off
+
+set(gca, 'XScale', 'log')
+xlim([w(1) w(end)]); ylim([-80 60])
+grid on
+xlabel('Frequency (rad/s)'); ylabel('Magnitude (dB)')
+legend('|S_{11}|', '1/|w_{P11}|', ...
+    '|KS_{21}| (w_1 \rightarrow \tau_e)', '1/|w_{u22}|', ...
+    'Location', 'southeast')
 
 % det(I + L(jw)) over frequency
 w   = logspace(-6, 4, 20000);
