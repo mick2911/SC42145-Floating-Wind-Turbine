@@ -87,11 +87,10 @@ Sum = sumblk('v = w + y', 2);     % v = w + G u, as in the slide
 %
 P = connect(Gc, Wp_blk, Wu_blk, Sum, {'w','u'}, {'zp','zu','v'});
 P.StateName(6:8) = {'x_wp11','x_wu22a','x_wu22b'};
-minreal(P)
+P
 
 size(P)        % 6 outputs [z1; z2; v], 4 inputs [w; u]
 order(P)       % expect 5 (G) + 1 (w_p11) + 2 (w_u22) = 8 states
-P_tf = minreal(zpk(P))            % 6x4 matrix of transfer functions
 
 %% Q7: H-infinity controller and generalized Nyquist plot
 [K, CL, gamma] = hinfsyn(P, 2, 2);   % 2 measurements (v), 2 controls (u)
@@ -100,37 +99,16 @@ gamma                                 % < 1 -> all weighted specs met
 order(K)                              % controller states
 order(P)                              % generalized plant states
 
-figure; h = bodeplot(K);
-setoptions(h, 'PhaseVisible','off', 'XLim',{[1e-5 1e4]}, 'YLim',{[-320 100]}, 'Grid','on');
+
+figure; bodemag(K, {1e-5, 1e3}); grid on;   % 2x2 grid of |K_ij(jw)|
 title('Optimal H_\infty controller K');
+hsvd(K)                            % Hankel singular values: how many states really matter
 
 
-L = minreal(-G*K);                             % slide convention v = w + G u  ->  L = -G K
-S = feedback(eye(2), L)
-KS = minreal(K*S);                 % w -> u   (u = K v, v = S w)
-
-
-w   = logspace(-5, 2, 2000);
-mag = @(sys) 20*log10(squeeze(abs(freqresp(sys, w))));
-c   = lines(2);
-
-figure; hold on
-plot(w, mag(S(1,1)),     '-',  'Color', c(1,:), 'LineWidth', 1.5)
-plot(w, mag(1/Wp(1,1)),  '--', 'Color', c(1,:))
-plot(w, mag(KS(2,1)),    '-',  'Color', c(2,:), 'LineWidth', 1.5)
-plot(w, mag(1/Wu(2,2)),  '--', 'Color', c(2,:))
-hold off
-
-set(gca, 'XScale', 'log')
-xlim([w(1) w(end)]); ylim([-80 60])
-grid on
-xlabel('Frequency (rad/s)'); ylabel('Magnitude (dB)')
-legend('|S_{11}|', '1/|w_{P11}|', ...
-    '|KS_{21}| (w_1 \rightarrow \tau_e)', '1/|w_{u22}|', ...
-    'Location', 'southeast')
+L = -G*K;                             % slide convention v = w + G u  ->  L = -G K
 
 % det(I + L(jw)) over frequency
-w   = logspace(-6, 4, 80000);
+w   = logspace(-6, 4, 20000);
 Ljw = freqresp(L, w);
 d   = zeros(size(w));
 for k = 1:numel(w)
@@ -141,7 +119,7 @@ figure; hold on; grid on;
 plot(real(d),  imag(d), 'b');         % omega > 0
 plot(real(d), -imag(d), 'b--');       % omega < 0 (mirror image)
 plot(0, 0, 'r+', 'MarkerSize', 12, 'LineWidth', 2);
-axis([-25 5 -20 20]); axis square;
+axis([-5 2 -2 2]); axis square;
 xlabel('Re'); ylabel('Im');
 title('Generalized Nyquist plot: det(I + L(j\omega))');
 
