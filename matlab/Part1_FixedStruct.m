@@ -92,14 +92,37 @@ K_mimo_struct = [Kp1 + Ki1/s + (Kd1*s)/(Tf1*s + 1),                 0;
                  (s/(Tw3*s + 1)) * (Kp3 + (Kd3*s)/(Tf3*s + 1)),     0];
 K_mimo_struct
 
-[K_hinf, ~, ~] = hinfsyn(P, 2, 2);
+%% Q3.2: Inspect full-order H_inf controller channels and peak gains
+[K_hinf, ~, ~] = hinfsyn(P, 2, 2);   % optimal H_inf controller from Part 1.2
 K_hinf_peak = [getPeakGain(K_hinf(1,1)), getPeakGain(K_hinf(1,2)); ...
-               getPeakGain(K_hinf(2,1)), getPeakGain(K_hinf(2,2))]
+               getPeakGain(K_hinf(2,1)), getPeakGain(K_hinf(2,2))]   % peak |K_ij(jw)| per channel
+
 figure; tiledlayout(2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 nexttile; bodemag(K_hinf(1,1), {1e-4, 1e2}); grid on; title('K_{11} (\omega_r \rightarrow \beta)'); ylim([10 105]);
 nexttile; bodemag(K_hinf(1,2), {1e-4, 1e2}); grid on; title('K_{12} (z \rightarrow \beta)');        ylim([-320 -200]);
 nexttile; bodemag(K_hinf(2,1), {1e-4, 1e2}); grid on; title('K_{21} (\omega_r \rightarrow \tau_e)'); ylim([10 105]);
 nexttile; bodemag(K_hinf(2,2), {1e-4, 1e2}); grid on; title('K_{22} (z \rightarrow \tau_e)');        ylim([-320 -200]);
 
-figure
-simWind(FWT, K_mimo_struct, 'step')
+%% Q3.4: Step wind disturbance comparison (Full H_inf vs. Fixed-structure)
+% Closed-loop interconnection from wind V to [omega_r; z; beta; tau_e] via LFT
+P_wind = [eye(2), zeros(2); zeros(2), eye(2); eye(2), zeros(2)] * [FWT(:, [3 1 2]); zeros(2,1), eye(2)];
+t_step = linspace(0, 200, 4000);                        % 200 s window shows transient and settling clearly
+y_hinf   = step(lft(P_wind, K_hinf),        t_step);    % Full H_inf response
+y_struct = step(lft(P_wind, K_mimo_struct), t_step);    % Fixed-structure response
+
+ts_hinf   = t_step(find(abs(y_hinf(:,1))   > 0.01, 1, 'last'))   % settling time (|omega_r| <= 0.01 rad/s)
+ts_struct = t_step(find(abs(y_struct(:,1)) > 0.01, 1, 'last'))
+
+ylabs = {'\omega_r (rad/s)', 'z (m)', '\beta (deg)', '\tau_e (Nm)'};
+figure; tiledlayout(4, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
+for i = 1:4
+    nexttile; hold on; grid on;
+    plot(t_step, y_hinf(:,i),   'r-',  'LineWidth', 1.4);
+    plot(t_step, y_struct(:,i), 'b--', 'LineWidth', 1.4);
+    ylabel(ylabs{i});
+    if i == 1
+        yline([0.01, -0.01], 'k:', 'HandleVisibility', 'off');   % +-0.01 rad/s settling band
+        legend('Full H_\infty (Q2)', 'Fixed-structure (Q3)', 'Location', 'northeast');
+    end
+end
+xlabel('Time (s)');
