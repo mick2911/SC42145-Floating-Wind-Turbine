@@ -126,14 +126,14 @@ Zeros $z_{3,4}$ & $-0.0246 \pm 3.2897j$ & $3.2898$ ($0.5236\text{ Hz}$) & $+0.00
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.85\textwidth]{figures/Q11_bode_plot.pdf}
+    \includegraphics[width=0.85\textwidth]{figures/part1/Q11_bode_plot.pdf}
     \caption{Open-loop Bode plot of $\tilde{G}(s) = -G_{11}(s)$ with vertical markers at the pole and zero natural frequencies ($\omega_n \approx 0.20, 0.41, 3.29\text{ rad/s}$).}
     \label{fig:siso_bode}
 \end{figure}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.75\textwidth]{figures/Q11_pole_zero_map.pdf}
+    \includegraphics[width=0.75\textwidth]{figures/part1/Q11_pole_zero_map.pdf}
     \caption{Pole-zero map of $\tilde{G}(s) = -G_{11}(s)$ showing the LHP poles and the RHP zero pair at $z_{1,2} = +0.0038 \pm 0.2000j$.}
     \label{fig:siso_pzmap}
 \end{figure}
@@ -252,7 +252,7 @@ Where we defined the settling time the last moment $\omega_r$ is outside a band 
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=\linewidth]{figures/Q13_bode_LST.png}
+    \includegraphics[width=\linewidth]{figures/part1/Q13_bode_LST.png}
     \caption{Magnitude of $L$, $S$ and $T$ (top) and phase of $L$ (bottom) with the PID controller}
     \label{fig:q13_LST}
 \end{figure}
@@ -263,7 +263,7 @@ Where we defined the settling time the last moment $\omega_r$ is outside a band 
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=\linewidth]{figures/Q13_step_response.png}
+    \includegraphics[width=\linewidth]{figures/part1/Q13_step_response.png}
     \caption{Time-domein response to 1 [m/s] step disturbance in the wind speed plotted for: generator speed $\omega_r$, tower top displacement $z$, pitch angle $\beta$ and generator torque $\tau_e$.}
     \label{fig:q13_step}
 \end{figure}
@@ -607,7 +607,7 @@ It is interesting to get a visual representation of the weights on the diagonals
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.8\linewidth]{figures/Q26_weight_bode.png}
+    \includegraphics[width=0.8\linewidth]{figures/part1/Q26_weight_bode.png}
     \caption{Inverse performance weight Bode plot ($|W_{p,ii}^{-1}(j\omega)|$ and $|W_{u,ii}^{-1}(j\omega)|$).}
     \label{fig:perfweightbode}
 \end{figure}
@@ -657,7 +657,7 @@ Figure~\ref{fig:mixedsens_K} plots the $2 \times 2$ Bode magnitude response of $
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.82\linewidth]{figures/Q27_controller_bode.png}
+    \includegraphics[width=0.82\linewidth]{figures/part1/Q27_controller_bode.png}
     \caption{Bode magnitude plot of the optimal $\mathcal{H}_\infty$ controller $K(s)$.}
     \label{fig:mixedsens_K}
 \end{figure}
@@ -668,7 +668,7 @@ Because $\gamma = 0.6210 < 1$, all the frequency bounds from Q2.6 are satisfied,
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.82\linewidth]{figures/Q27_sens_vs_weights.png}
+    \includegraphics[width=0.82\linewidth]{figures/part1/Q27_sens_vs_weights.png}
     \caption{Closed-loop sensitivity $|S_{11}(j\omega)|$ and control effort $|KS_{21}(j\omega)|$ compared against the inverse performance weight bounds $1/|W_{p11}|$ and $1/|W_{u22}|$.}
     \label{fig:sens_vs_weights}
 \end{figure}
@@ -679,7 +679,7 @@ At last, we analyse the internal stability of the closed-loop system using the c
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.95\linewidth]{figures/Q27_nyquist.png}
+    \includegraphics[width=0.95\linewidth]{figures/part1/Q27_nyquist.png}
     \caption{Generalized Nyquist plot of $\det(I + L(j\omega))$ (left) and zoomed view around the origin showing $2$ counter-clockwise encirclements (right).}
     \label{fig:nyquist}
 \end{figure}
@@ -713,7 +713,7 @@ Figure~\ref{fig:Q32_bode_K} shows the bode magnitude plots of all four channels 
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth]{figures/Q32_controller_bode.png}
+    \includegraphics[width=\textwidth]{figures/part1/Q32_controller_bode.png}
     \caption{Bode magnitude plots of all four input--output channels of the full-order $\mathcal{H}_\infty$ controller $K_{\text{hinf}}(s)$ from Q2.}
     \label{fig:Q32_bode_K}
 \end{figure}
@@ -751,7 +751,7 @@ Since the controller has fewer degrees of freedom, the worst-case peak gain slig
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.85\linewidth]{figures/Q34_step_comparison.png}
+    \includegraphics[width=0.85\linewidth]{figures/part1/Q34_step_comparison.png}
     \caption{Closed-loop step disturbance response to a $1\text{ m/s}$ wind speed step ($V$) comparing the full-order $\mathcal{H}_\infty$ controller (Q2) and the fixed-structure controller (Q3).}
     \label{fig:Q34_step}
 \end{figure}
@@ -780,7 +780,7 @@ Table~\ref{tab:ST_norms} and Figure~\ref{fig:Q35_ST} compare the peak $\mathcal{
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.95\linewidth]{figures/Q35_sens_comp_sens.png}
+    \includegraphics[width=0.95\linewidth]{figures/part1/Q35_sens_comp_sens.png}
 \caption{Singular value plots of sensitivity $S(j\omega)$ (top) and complementary sensitivity $T(j\omega)$ (bottom) comparing the full-order $\mathcal{H}_\infty$ controller (Q2) and the fixed-structure controller (Q3).}
     \label{fig:Q35_ST}
 \end{figure}
