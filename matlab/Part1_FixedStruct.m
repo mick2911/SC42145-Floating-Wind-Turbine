@@ -126,3 +126,44 @@ for i = 1:4
     end
 end
 xlabel('Time (s)');
+
+%% Q3.5: Sensitivity S and Complementary Sensitivity T comparison
+L_hinf   = minreal(-G * K_hinf);          % open-loop transfer (Full H_inf)
+S_hinf   = feedback(eye(2), L_hinf);      % S = (I + L)^(-1)
+T_hinf   = feedback(L_hinf, eye(2));      % T = L(I + L)^(-1)
+
+L_struct = minreal(-G * K_mimo_struct);   % open-loop transfer (Fixed-structure)
+S_struct = feedback(eye(2), L_struct);
+T_struct = feedback(L_struct, eye(2));
+
+% Print peak norms
+ST_norms = table([norm(S_hinf,inf); norm(S_struct,inf)], ...
+                 [norm(S_hinf(1,1),inf); norm(S_struct(1,1),inf)], ...
+                 [norm(T_hinf,inf); norm(T_struct,inf)], ...
+    'VariableNames', {'norm_S', 'norm_S11', 'norm_T'}, 'RowNames', {'Full_Hinf', 'Fixed_struct'})
+
+w_st   = logspace(-5, 2, 2000);
+sv_S_h = 20*log10(sigma(S_hinf,   w_st));   sv_T_h = 20*log10(sigma(T_hinf,   w_st));
+sv_S_s = 20*log10(sigma(S_struct, w_st));   sv_T_s = 20*log10(sigma(T_struct, w_st));
+
+figure; tiledlayout(2, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
+
+% Top: Sensitivity (singular values)
+nexttile; hold on; grid on; set(gca, 'XScale', 'log');
+plot(w_st, sv_S_h(1,:), 'r-',  'LineWidth', 1.5);
+plot(w_st, sv_S_h(2,:), 'r:',  'LineWidth', 1.3);
+plot(w_st, sv_S_s(1,:), 'b--', 'LineWidth', 1.5);
+plot(w_st, sv_S_s(2,:), 'b-.', 'LineWidth', 1.3);
+xlim([w_st(1), w_st(end)]); ylim([-100, 15]); ylabel('Singular values (dB)');
+title('Sensitivity S(j\omega)');
+legend('\sigma_{max}(S) Full H_\infty', '\sigma_{min}(S) Full H_\infty', ...
+       '\sigma_{max}(S) Fixed-struct',  '\sigma_{min}(S) Fixed-struct', 'Location', 'southeast');
+
+% Bottom: Complementary sensitivity
+nexttile; hold on; grid on; set(gca, 'XScale', 'log');
+plot(w_st, sv_T_h(1,:), 'r-',  'LineWidth', 1.5);
+plot(w_st, sv_T_s(1,:), 'b--', 'LineWidth', 1.5);
+xlim([w_st(1), w_st(end)]); ylim([-60, 15]);
+xlabel('Frequency (rad/s)'); ylabel('Singular values (dB)');
+title('Complementary Sensitivity T(j\omega)');
+legend('\sigma_{max}(T) Full H_\infty', '\sigma_{max}(T) Fixed-struct', 'Location', 'southwest');
