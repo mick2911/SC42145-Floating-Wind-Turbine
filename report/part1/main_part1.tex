@@ -1,0 +1,813 @@
+
+\documentclass[11pt,a4paper]{article}
+
+% --- PACKAGES ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\graphicspath{{../}{./}}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{siunitx}
+\usepackage{tikz}
+\usepackage{tabularx}
+\usetikzlibrary{arrows.meta, positioning}
+\usepackage[colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue]{hyperref}
+
+% --- TITLE INFORMATION ---
+\title{\textbf{SC42145: Robust Control -- Practical Assignment (Part 1)} \\ 
+\large Control Design for a Floating Wind Turbine}
+\author{
+    Ole Lemmers - 5787874 \\ 
+    Mick Kouwenhoven (5476275) \\ 
+    Author 3 (Student ID)
+}
+\date{December 9, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% =========================================================================
+\section{Introduction \& System Analysis}
+% =========================================================================
+
+Floating Wind Turbines (FWTs) have non-minimum phase dynamics due to high winds speeds, blade pitch actuation and lightly damped platform pitching that challenge classical control loops.
+
+A linearized fifth-order state-space model around the operating point of $V_{lin} = 14$ m/s is provided where the state, input, disturbance, and measured output vectors are:
+
+\begin{align}
+    x &= \begin{bmatrix} \omega_r & \dot{z}_1 & z_1 & \dot{z}_2 & z_2 \end{bmatrix}^\top \in \mathbb{R}^5, &
+    u &= \begin{bmatrix} \beta & \tau_e \end{bmatrix}^\top \in \mathbb{R}^2, &
+    d &= V \in \mathbb{R}, &
+    y &= \begin{bmatrix} \omega_r & z \end{bmatrix}^\top \in \mathbb{R}^2,
+\end{align}
+
+where $\omega_r$ ($\text{rad/s}$) is the generator rotational speed, $z = z_1 + z_2$ ($\text{m}$) is the total fore-aft tower-top displacement decomposed into platform tilting/pitching and elastic tower bending , $\beta$ (rad) is the blade pitch angle, $\tau_e$ ($\text{Nm}$) is the generator torque and $V$ ($\text{m/s}$) is the horizontal wind speed disturbance. Note: All signals in the linearised model represent the difference from the equilibrium point.
+
+\paragraph{SISO Channels \& Closed-Loop Equations}
+\begin{itemize}
+    \item Control input: $u_1 = \beta$ ($\text{rad}$), with $\tau_e = 0$
+    \item Disturbance input: $u_3 = V$ ($\text{m/s}$)
+    \item Regulated output: $y_1 = \omega_r$ ($\text{rad/s}$)
+    \item Plant \& disturbance models: $G_{11}(s) = \text{FWT}(1,1)$, $\tilde{G}(s) = -G_{11}(s)$, $G_d(s) = \text{FWT}(1,3)$
+\end{itemize}
+
+\begin{align}
+\label{Closed-Loop Equations}
+    \omega_r(s) &= G_{11}(s)\,\beta(s) + G_d(s)\,V(s), \qquad \beta(s) = K(s)\,\omega_r(s) \\
+    L(s) &= \tilde{G}(s)K(s), \qquad S(s) = \frac{1}{1 + L(s)} \\
+    \omega_r(s) &= \frac{G_d(s)}{1 + \tilde{G}(s)K(s)}\,V(s) = S(s)\,G_d(s)\,V(s)
+\end{align}
+
+
+
+\begin{table}[H]
+    \centering
+    \caption{}
+    \label{tab:fwt_params}
+    \begin{tabular}{@{}lll@{}}
+        \toprule
+        \textbf{Parameter} & \textbf{Symbol} & \textbf{Value} \\ \midrule
+         &  &  \\
+         &  &  \\
+         &  &  \\
+         &  &  \\ \bottomrule
+    \end{tabular}
+\end{table}
+
+\newpage
+
+% =========================================================================
+\section{Part 1.1: Manually Tuned SISO Controller}
+% =========================================================================
+
+For this first part of the assignment we are tasked with keeping the generator torque constant ($\Delta \tau_e \equiv 0$) and only the blade pitch $\beta$ regulates generator speed $\omega_r$, thus designing a SISO controller to maintain output power $P_o = \tau_e \omega_r$.
+
+\subsection{Q1.1: Open-Loop Analysis and Bandwidth Limitations}
+
+From the MATLAB file \texttt{simWind.m} we obtain the fifth order SISO transfer function of the system:
+
+\begin{equation}
+    \tilde{G}_{11}(s) = -G_{11}(s) = \frac{0.07988\,(s^2 - 0.007693 s + 0.04000)(s^2 + 0.04920 s + 10.82)}{(s + 0.4104)(s^2 + 0.02113 s + 0.04101)(s^2 + 0.1664 s + 10.85)},
+    \label{eq:G_siso}
+\end{equation}
+
+Where the plant is multiplied by $-1$ as suggested, so the Bode plot of the phase angle starts at $360^{\circ}$. The poles and zeros are summarized in table \ref{tab:poles_zeros} and the Bode plot and poles-zero plot are shown in figure \ref{fig:siso_bode} and \ref{fig:siso_pzmap} respectively.
+
+
+\begin{table}[htbp]
+\centering
+\caption{Poles and zeros of $\tilde{G}(s) = -\mathrm{FWT}(1,1)$}
+\label{tab:poles_zeros}
+\begin{tabular}{llccc}
+\toprule
+\textbf{Type} & \textbf{Location ($\mathrm{s^{-1}}$)} & $\boldsymbol{\omega_n}$ \textbf{(rad/s / Hz)} & \textbf{Damping $\boldsymbol{\zeta}$} & \textbf{Physical Mode} \\
+\midrule
+Poles $p_{1,2}$ & $-0.0106 \pm 0.2022j$ & $0.2025$ ($0.0322\text{ Hz}$) & $+0.0522$ & Platform pitch \\
+Pole $p_3$      & $-0.4104$            & $0.4104$ ($0.0653\text{ Hz}$) & $+1.0000$ & Rotor speed lag \\
+Poles $p_{4,5}$ & $-0.0832 \pm 3.2936j$ & $3.2946$ ($0.5244\text{ Hz}$) & $+0.0253$ & Fore-aft tower bending mode \\
+\midrule
+Zeros $z_{1,2}$ & $\mathbf{+0.0038 \pm 0.2000j}$ & $0.2000$ ($0.0318\text{ Hz}$) & $\mathbf{-0.0192}$ & \textbf{NMP (RHP) platform zero pair} \\
+Zeros $z_{3,4}$ & $-0.0246 \pm 3.2897j$ & $3.2898$ ($0.5236\text{ Hz}$) & $+0.0075$ & LHP tower bending anti-resonance \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figures/Q1_Bode_Plot.pdf}
+    \caption{Open-loop Bode plot of $\tilde{G}(s) = -G_{11}(s)$ with vertical markers at the pole and zero natural frequencies ($\omega_n \approx 0.20, 0.41, 3.29\text{ rad/s}$).}
+    \label{fig:siso_bode}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{figures/Q1_pole_zero_map.pdf}
+    \caption{Pole-zero map of $\tilde{G}(s) = -G_{11}(s)$ showing the LHP poles and the RHP zero pair at $z_{1,2} = +0.0038 \pm 0.2000j$.}
+    \label{fig:siso_pzmap}
+\end{figure}
+
+From these results we can see several structural features of $\tilde{G}_{11}(s)$ which hinder achieving a high (closed-loop) bandwidth:
+\begin{itemize}
+    \item \textbf{Complex Right-Half-Plane Zeros at $z_{1,2} = +0.0038 \pm 0.2000j\text{ rad/s}$}:
+    For our closed loop to be stable the open-loop phase must stay above $-180^{\circ}$ at the gain crossover frequency. These RHP zeros add $-180^{\circ}$ of phase lag at $\omega = 0.20 \text{ rad/s}$, and they cannot be cancelled without making the controller unstable. Pitching the blades toward feather to reduce aerodynamic torque and slow the rotor down also reduces the horizontal aerodynamic thrust on the turbine. Because the turbine sits on a floating platform, this sudden drop in thrust causes it to pitch forward into the wind temporarily increasing the relative wind speed and causing the rotor to initially speed up before slowing down. Actuating the blades too aggressively near or above this frequency ($0.20\text{ rad/s}$) creates negative damping and destabilizes the platform.
+    \item \textbf{(Lightly) Damped Platform Pitch Mode ($p_{1,2}$, $\zeta = 0.0522$)}: 
+    Together with the RHP zeros at $0.20\text{ rad/s}$, these poles cause the sharp $-360^\circ$ phase drop right around $0.20\text{ rad/s}$. Because $p_{1,2}$ sits so close to the imaginary axis and the RHP zeros increasing the controller gain pulls the closed-loop poles into the RHP, thus destabilizing the platform.
+    
+    \item \textbf{Rotor Aerodynamic Pole ($p_3 = -0.4104\text{ rad/s}$) and Tower Bending Mode ($\omega_n = 3.29\text{ rad/s}$, $\zeta = 0.0253$)}: The real pole $p_3$ adds another $-90^\circ$ of phase lag starting around $0.41\text{ rad/s}$, which further reduces the phase margin. Meanwhile, the lightly damped tower resonance at $3.29\text{ rad/s}$ requires the controller gain to roll off at high frequencies so that we keep enough gain margin and avoid exciting tower vibrations.
+\end{itemize}
+
+\subsection{Q1.2: Frequency-Domain Metrics for Time-Domain Requirements} \label{Q1.2}
+
+The two time-domain requirements are discussed below:
+\begin{itemize}
+
+    \item No steady state error:
+
+The closed-loop response of the generator speed to the wind disturbance is given in \ref{Closed-Loop Equations}. Taking into account the Final Value Theorem, which holds when the close-loop system is stable and given by:
+
+\begin{equation}
+    \lim_{t \to \infty} y(t) = \lim_{s \to 0} s\,Y(s)
+    \label{eq:fvt}
+\end{equation}
+
+We can compute the steady state response for a step change in the wind speed for a given size A, V(s) =A/s. The steady state response will become:
+
+\begin{equation}
+    \omega_r(\infty) = \lim_{s \to 0} s\, S(s)\, G_d(s)\, \frac{A}{s} = S(0)\, G_d(0)\, A
+    \label{eq:fvt_wr}
+\end{equation}
+
+Because $G_d(0) \neq 0$, $S(0) = 1/(1+ G(0)K(0))$ should be zero. 
+$G(s)$ does not have any poles at $s = 0$ so $G(0)$ is finite, therefore $K(0)$ should go to infinity, which means that the controller must contain an integrator. Since $L(j\omega) = G(j\omega)K(j\omega)$, there should be checked if the loop gain $|L(jw)|$ goes to infinite for small frequencies or it should be examined whether $|S(jw)|$ goes to 0 when $\omega \to 0$.
+
+\item Small settling-time:
+
+To reach a small settling time, we have to look at the sensitivity function and how fast it rejects the disturbance. The poles of the sensitivity $S(s) = 1/\big(1 + L(s)\big)$ satisfy $L(s) = -1$, and thus $|L(s)| = 1$. The dominant closed-loop poles therefore have a magnitude of approximately the crossover frequency $\omega_c$. This gives a time response comparable to $e^{-\omega_c t}$ with a time constant of $1/\omega_c$. Therefore, a higher $\omega_c$ gives
+a faster response, or equivalently a larger bandwidth.
+
+The PM and GM should also be considered. At $|L| = 1$ the phase is $-180^\circ + \mathrm{PM}$,
+from which the following equation is obtained:
+\begin{equation}
+    |S(j\omega_c)| = \frac{1}{|1 + L|} = \frac{1}{2\sin\left(\frac{\mathrm{PM}}{2}\right)}
+\end{equation}
+It can be seen that a smaller PM will create a bigger resonance peak in the closed-loop system. A high peak indicates poorly damped closed-loop poles located close to the imaginary axis. These decay slowly, which results in a longer settling time. Therefore, a large PM is beneficial. For this plant, the phase crossover frequency is $\omega_{180} \approx 0.2$~rad/s. When $\omega_c$ is pushed towards $\omega_{180}$, the GM decreases, which also results in a
+bigger resonance peak. Hence, $\omega_c$ must remain well below $\omega_{180}$. To find a good balance, we have to look at:
+$M_S = \max_{\omega} |S(j\omega)|$, for which the following relationships hold:
+
+\begin{equation}
+    GM \geq \frac{M_S}{M_S - 1}
+    \label{eq:gm_ms}
+\end{equation}
+
+\begin{equation}
+    PM \geq 2\arcsin\!\left(\frac{1}{2M_S}\right) \geq \frac{1}{M_S}\ \text{[rad]}
+    \label{eq:pm_ms}
+\end{equation}
+
+Therefore, typically the following criteria is used: $M_{s} \le 2$ which guarantees $GM \ge 2$ and $PM \ge 30^{ \circ} $.
+
+
+\end{itemize}
+
+
+\subsection{Q1.3: Loop-Shaping Design \& Time-Domain Evaluation}
+
+The goal for designing the SISO controller was to push the cross-over frequency($\omega_c$) as far as possible to 0.2 rad/s. But also meet the criteria of the gain and phase margins. \\
+
+A PID-controller was chosen with a first-order filter on the derivative term. 
+
+
+\begin{equation} \label{PID-controller}
+    K_{\text{SISO}}(s) = K_p+ \frac{K_i}{s} +\frac{K_d s}{T_f s +1}, \qquad K_p = 5.5, \ K_i = 1.2, \ K_d = 12, \ T_f =0.04
+\end{equation}
+
+The Intergrater ensures a zero steady-state error \ref{Q1.2}. Where as filtered differentiator add more phase around 0.2 rad/s which will increase the GM and lower the sensitivity peak. $T_f$ ansures that the controller is proper and limits the gain at high frequencies.
+
+\subsubsection{Performance specifications}
+
+Using the PID-controller \ref{PID-controller} the following specifications are uptaind:
+
+\begin{table}[h]
+    \centering
+    \small
+    \caption{Achiefed performence of PID controler}
+    \label{tab:siso performence}
+    \begin{tabular}{|l||l||l|}
+    \hline
+    \textbf{Quantity} & \textbf{Symbol} & \textbf{Value}\\
+    \hline\hline
+    Gain crossover frequency & $\omega_c$  & 0.182 [rad/s] \\
+    \hline
+    Phase crossover frequency & $\omega_{180^\circ}$  & 0.197 [rad/s] \\
+    \hline
+    Gain Margin & GM  & 6.78 [dB] \\
+    \hline
+    Phase Margin  & PM & 79.64 [deg] \\
+    \hline
+    Bandwidth  & $\omega_{b}$ & 0.178 [rad/s] \\
+    \hline
+    Peak sensitivity  & $M_s$ & 1.91 [-] \\
+    \hline
+    Settling time & $t_s$ & 25.7 [s] \\
+    \hline
+    Steady-state error & $\omega_r(\infty)$ & 0 [rad/s] \\
+    \hline
+    
+\end{tabular}
+\end{table}
+
+Where we defined the settling time the last moment $\omega_r$ is outside a band of $\pm 0.01$ band. In the Table \ref{tab:siso performence} can also be seen that $\omega_c$ lies below $\omega_180 ^\circ $. As sad before we want a high as possible $\omega_c$, however a higher $\omega_c$ is not possible because $\omega_c$ should stay below $\omega_{180^\circ} $ for stability. The createria seated in \ref{Q1.2} where $M_{s} \le 2$, $GM \ge 2$ and $PM \ge 30^{ \circ}$ should hold is also met, because our $GM = 6.78 \ dB$ and the $PM = 79.6$ and we have a $M_s= 1.91$. Because of the notch at 0.2 rad/s, $|L|$ crosses $0 \ dB$ three times (at 0.182, 0.215 and 0.244 rad/s) which can be seen in \ref{fig:q13_LST}. The reported phase margin belongs to the first crossover, because this gives the smallest phase margin.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{figures/Bode_plots1.png}
+    \caption{Magnitude of $L$, $S$ and $T$ (top) and phase of $L$ (bottom) with the PID controller}
+    \label{fig:q13_LST}
+\end{figure}
+
+
+
+\subsubsection{Time-domain simulations}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{figures/Time-sim.png}
+    \caption{Time-domein response to 1 [m/s] step disturbance in the wind speed plotted for: generator speed $\omega_r$, tower top displacement $z$, pitch angle $\beta$ and generator torque $\tau_e$.}
+    \label{fig:q13_step}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        auto,
+        node distance=1.6cm,
+        >=Latex,
+        block/.style={draw, rectangle, minimum height=1.0cm, minimum width=1.8cm, align=center},
+        sum/.style={draw, circle, minimum size=0.6cm, inner sep=0pt}
+    ]
+        % Nodes
+        \node (r) {$r = 0$};
+        \node[sum, right=1.0cm of r] (sum1) {};
+        \node[block, right=1.2cm of sum1] (K) {$K(s)$};
+        \node[block, right=1.4cm of K] (G) {$\tilde{G}(s) = -G_{11}(s)$};
+        \node[sum, right=1.2cm of G] (sum2) {};
+        \node[right=1.4cm of sum2] (y) {$\omega_r(s)$};
+
+        % Disturbance path
+        \node[block, above=1.2cm of sum2] (Gd) {$G_d(s)$};
+        \node[above=0.9cm of Gd] (V) {$V(s)$};
+
+        % Arrows
+        \draw[->] (r) -- node[pos=0.85, above] {$+$} (sum1);
+        \draw[->] (sum1) -- node[above] {$e(s)$} (K);
+        \draw[->] (K) -- node[above] {$-\beta(s)$} (G);
+        \draw[->] (G) -- node[pos=0.85, above] {$+$} (sum2);
+        \draw[->] (sum2) -- node[pos=0.5] (y_tap) {} (y);
+
+        % Disturbance arrows
+        \draw[->] (V) -- (Gd);
+        \draw[->] (Gd) -- node[pos=0.85, right] {$+$} (sum2);
+
+        % Feedback path
+        \draw[->] (y_tap.center) -- ++(0, -1.6cm) -| node[pos=0.93, right] {$-$} (sum1);
+    \end{tikzpicture}
+    \caption{Closed-loop SISO block diagram for wind disturbance rejection using the sign-flipped plant $\tilde{G}(s) = -G_{11}(s)$.}
+    \label{fig:siso_block_diagram}
+\end{figure}
+
+\subsection{Q1.4: Disturbance-to-Output Transfer With and Without Control}
+
+
+
+
+% =========================================================================
+\newpage
+\section{Part 1.2: Nominal MIMO $\mathcal{H}_\infty$ Mixed-Sensitivity Design}
+% =========================================================================
+
+\subsection*{State-space model and transfer matrix}
+
+The linearised wind turbine model at $V = 14$~m/s is given in state-space form by
+\begin{equation}
+    \dot{x} = Ax + Bu, \qquad y = Cx + Du,
+\end{equation}
+with state, input and output vectors
+\begin{equation}
+    x = \begin{bmatrix} \Omega \\ \dot{z}_1 \\ z_1 \\ \dot{z}_2 \\ z_2 \end{bmatrix}, \qquad
+    u = \begin{bmatrix} \beta \\ \tau_e \end{bmatrix}, \qquad
+    y = \begin{bmatrix} \Omega \\ z \end{bmatrix},
+\end{equation}
+where $\Omega$ is the rotor speed [rad/s], $\beta$ the pitch angle [deg], $\tau_e$ the
+generator torque [Nm] and $z$ the displacement [m]. The system matrices are
+\begin{equation}
+A = \begin{bmatrix}
+    -0.4220 & -0.2204 & 0       & -0.2204 & 0        \\
+     0.0233 & -0.0109 & -0.0400 & -0.0096 & 0        \\
+     0      &  1      & 0       & 0       & 0        \\
+     0.1455 & -0.0598 & 0       & -0.1651 & -10.8232 \\
+     0      &  0      & 0       & 1       & 0
+\end{bmatrix}, \qquad
+B = \begin{bmatrix}
+    -0.0799 & -0.0096 \\
+    -0.0067 &  0      \\
+     0      &  0      \\
+    -0.0420 &  0      \\
+     0      &  0
+\end{bmatrix},
+\end{equation}
+\begin{equation}
+C = \begin{bmatrix}
+    1 & 0 & 0 & 0 & 0 \\
+    0 & 0 & 1 & 0 & 1
+\end{bmatrix}, \qquad
+D = \begin{bmatrix} 0 & 0 \\ 0 & 0 \end{bmatrix}.
+\end{equation}
+Note that the second output is $z = z_1 + z_2$. The model has five states, and
+\texttt{minreal} confirms that this realisation is minimal.
+
+The transfer matrix $G(s) = C(sI - A)^{-1}B + D$ has a common denominator
+\begin{align}
+d(s) &= s^5 + 0.5979\,s^4 + 10.98\,s^3 + 4.709\,s^2 + 0.5421\,s + 0.1827 \nonumber \\
+     &= (s + 0.4104)\,(s^2 + 0.02113\,s + 0.04101)\,(s^2 + 0.1664\,s + 10.85),
+\end{align}
+such that
+\begin{equation}
+G(s) = \frac{1}{d(s)}
+\begin{bmatrix}
+    n_{11}(s) & n_{12}(s) \\
+    n_{21}(s) & n_{22}(s)
+\end{bmatrix},
+\end{equation}
+with numerators
+\begin{align}
+n_{11}(s) &= -0.07988\,(s^2 - 0.007693\,s + 0.04)\,(s^2 + 0.0492\,s + 10.82), \\
+n_{12}(s) &= -0.009564\,(s^2 + 0.01085\,s + 0.04)\,(s^2 + 0.1651\,s + 10.82), \\
+n_{21}(s) &= -0.04874\,(s + 0.6986)\,(s^2 + 0.01562\,s + 1.527), \\
+n_{22}(s) &= -0.001614\,(s^2 + 0.01562\,s + 1.527).
+\end{align}
+
+
+\subsection{Q2.1: Multivariable Analysis (RGA)}
+
+For a $2 \times 2$ plant, the Relative Gain Array (RGA) is given by $\Lambda(s) = G(s) \circ (G(s)^{-1})^\top$. At steady state ($\omega = 0$) and at the target bandwidth, we have:
+\begin{align}
+\Lambda(0) &= \begin{bmatrix} -0.6554 & 1.6554 \\ 1.6554 & -0.6554 \end{bmatrix}, \\
+\Lambda(j \cdot 0.6\pi) &= \begin{bmatrix} -0.0283 + 0.1398j & 1.0283 - 0.1398j \\ 1.0283 - 0.1398j & -0.0283 + 0.1398j \end{bmatrix}, \quad |\Lambda(j \cdot 0.6\pi)| = \begin{bmatrix} 0.1427 & 1.0378 \\ 1.0378 & 0.1427 \end{bmatrix}.
+\end{align}
+
+Looking at steady state, the diagonal elements of the RGA are negative. This is not ideal when pairing the controllers, since opening or saturating one loop reverses the steady-state gain sign of the other, making the system unstable.
+
+\medskip
+Furthermore, at the target bandwidth, the diagonals drop to $0.1427$ ($\approx 0$), meaning massive interference, while the off-diagonal elements have a magnitude of $1.0378$ ($\approx 1$), so the RGA looks like an off-diagonal matrix ($\approx \begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}$). This means that in a decentralized system, the generator torque $\tau_e$ ($u_2$) controls rotor speed $\omega_r$ ($y_1$), while blade pitch $\beta$ ($u_1$) mainly affects tower motion $z$ ($y_2$).
+
+\medskip
+As specified, the torque must not be used to regulate $\omega_r$ at low frequencies ($\omega \to 0$, requiring $\lim_{t\to\infty}\tau_e(t) = 0$ to keep steady-state power constant), even though it is fast enough to reject disturbances near the bandwidth. Thus at high frequencies, we want $\tau_e$ to control $\omega_r$, but at steady state ($\omega = 0$), $\tau_e$ is not allowed to act ($\Delta\tau_e(\infty) = 0$), so $\beta$ must take over controlling $\omega_r$. Since two separate SISO controllers cannot easily swap roles across frequencies we use a centralized MIMO controller that coordinates both inputs together.
+
+
+\subsection{Q2.2: MIMO Poles and Transmission Zeros}
+
+Computing the MIMO poles and zeros using MATLAB functions \texttt{pole(G)} and \texttt{tzero(G)} yields:
+\begin{align}
+\textbf{MIMO poles:} \quad & p_{1,2} = -0.0832 \pm 3.2936j, \quad p_3 = -0.4104, \quad p_{4,5} = -0.0106 \pm 0.2022j, \\
+\textbf{MIMO zeros:} \quad & z_{1,2} = -0.0078 \pm 1.2358j.
+\end{align}
+
+All the poles lie strictly in the open left-half plane (LHP), meaning the MIMO plant is open-loop asymptotically stable.
+
+\medskip
+Additionally there are no Right-Half Plane (RHP) transmission zeros, which makes the MIMO system minimum-phase. This removes the $0.20\text{ rad/s}$ fundamental bandwidth limitation present in the SISO case and enables the target bandwidth of $0.3\text{ Hz}$ ($0.6\pi\text{ rad/s}$).
+
+\medskip
+Thus, the RHP zero in the SISO plant was purely a consequence of restricting control to blade pitch ($\beta$) alone while keeping generator torque constant ($\tau_e = 0$), which couples rotor speed regulation directly to aerodynamic tower thrust (rocking the platform). With the MIMO, $\tau_e$ can regulate rotor speed electrically without inducing thrust variations on the tower.
+
+
+\subsection{Q2.3: Design of Sensitivity Weight $W_{p11}(s)$}
+
+A common choice for $W_{p}$ is the following equation:
+\begin{equation*}
+w_p(s) = \frac{s/M_i + \omega_{Bi}}{s + \omega_{Bi} A_i}
+\quad\Longrightarrow\quad
+\frac{1}{|w_p(j\omega)|} \approx
+\begin{cases}
+A_i, & \omega \ll \omega_{Bi}, \\
+1,   & \omega \approx \omega_{Bi}, \\
+M_i, & \omega \gg \omega_{Bi}.
+\end{cases}
+\end{equation*}
+Here $M_i$ is the desired $\mathcal{H}_\infty$ norm on the sensitivity function, $\omega_{Bi}$ the desired cut-off frequency and $A_i$ the desired disturbance attenuation inside the bandwidth. With the requirements given we land on the following equation for $W_{p11}(s)$:
+\begin{equation}
+    W_{p11}(s) = \frac{s/2.6 + 0.6\pi}{s + 0.6\pi \cdot 10^{-4}}.
+\end{equation}
+
+This function is designed to penalise heavily at low frequencies and less on higher frequencies. The frequencies which are heavily penalised result in low values in the sensitivity function, which suppresses disturbances at those frequencies, exactly what we want:
+\begin{align}
+\omega \to 0 &: \quad |W_{p11}| = \frac{0.6\pi}{0.6\pi \cdot 10^{-4}} = 10^{4} \ (80~\text{dB})
+  \quad \Longrightarrow \quad |S_{11}| < 10^{-4}, \\
+\omega \to \infty &: \quad |W_{p11}| = \frac{1}{2.6} = 0.385 \ (-8.3~\text{dB})
+  \quad \Longrightarrow \quad |S_{11}| < 2.6.
+\end{align}
+
+
+\subsection{Q2.4: Mixed-Sensitivity Block Diagram}
+
+Figure~\ref{fig:genplant} shows the interconnections of the wind turbine model $G(s)$, the centralized controller $K(s)$ and the performance weights $W_p(s)$ and $W_u(s)$. These are separated into the generalized plant $P(s)$ and feedback controller $K(s)$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[>=Stealth,
+    block/.style={draw, rectangle, minimum width=1.3cm, minimum height=0.8cm},
+    sum/.style={draw, circle, inner sep=0pt, minimum size=0.35cm}]
+
+  % Blocks
+  \node[block] (G)  at (2.3,0)    {$G(s)$};
+  \node[sum]   (S)  at (4.4,0)    {};
+  \node[block] (Wp) at (6.5,1.1)  {$W_p(s)$};
+  \node[block] (Wu) at (6.5,2.4)  {$W_u(s)$};
+  \node[block] (K)  at (4.4,-1.7) {$K(s)$};
+
+  % Dashed generalized plant boundary P(s)
+  \draw[dashed, gray!70, rounded corners=2pt] (0.4,-0.65) rectangle (7.55,3.05);
+  \node[above, text=gray!60!black] at (4.0,3.05) {$P(s)$};
+
+  % Control input u: from K into G, with branch to W_u
+  \draw[->] (K.west) -| (-0.2,0) -- (G.west);
+  \node at (-0.5,-0.85) {$u$};
+  \fill (1.0,0) circle (1.5pt);
+  \draw[->] (1.0,0) |- (Wu.west);
+
+  % Plant output y: G to summing junction
+  \draw[->] (G.east) -- node[midway, above] {$y$} (S.west);
+  \node at (3.98,-0.22) {$+$};
+
+  % Exogenous input w
+  \draw[->] (-0.8,1.65) node[left] {$w$} -| (S.north);
+  \node at (4.65,0.35) {$+$};
+
+  % Measured output v: summing junction to K, with branch to W_p
+  \draw (S.east) -- (8.1,0);
+  \fill (5.3,0) circle (1.5pt);
+  \draw[->] (5.3,0) |- (Wp.west);
+  \draw[->] (8.1,0) |- (K.east);
+  \node at (8.4,-0.85) {$v$};
+
+  % Performance outputs z_1 and z_2
+  \draw[->] (Wp.east) -- ++(1.2,0) node[right] {$z_1$};
+  \draw[->] (Wu.east) -- ++(1.2,0) node[right] {$z_2$};
+
+\end{tikzpicture}
+\caption{Block diagram of the mixed-sensitivity control configuration showing the generalized plant $P(s)$ and controller $K(s)$.}
+\label{fig:genplant}
+\end{figure}
+
+Figure~\ref{fig:genplant} uses the standard positive-feedback convention required by MATLAB's \texttt{hinfsyn}.
+Linearized around the $V_{\text{lin}} = 14\text{ m/s}$ operating point, the signals are defined as follows:
+
+\begin{itemize}
+    \item \textbf{Exogenous disturbance input:} $w = \begin{bmatrix} w_1 & w_2 \end{bmatrix}^\top \in \mathbb{R}^2$, external output disturbances acting on $\omega_r$ and $z$.
+    \item \textbf{Control input:} $u = K(s)v = \begin{bmatrix} \beta & \tau_e \end{bmatrix}^\top \in \mathbb{R}^2$, blade pitch angle ($\text{deg}$) and generator torque ($\text{Nm}$) perturbations.
+    \item \textbf{Nominal plant output:} $y = G(s)u = \begin{bmatrix} y_1 & y_2 \end{bmatrix}^\top \in \mathbb{R}^2$, undisturbed turbine response.
+    \item \textbf{Controller input:} $v = y + w = \begin{bmatrix} \omega_r & z \end{bmatrix}^\top \in \mathbb{R}^2$, disturbed generator speed ($\text{rad/s}$) and fore-aft tower-top displacement ($\text{m}$), with $v = S(s)w$ in closed loop.
+    \item \textbf{Weighted sensitivity output:} $z_1 = W_p(s)v = W_p(s)S(s)w \in \mathbb{R}^2$, output of $W_p(s)$.
+    \item \textbf{Weighted control-effort output:} $z_2 = W_u(s)u = W_u(s)K(s)S(s)w \in \mathbb{R}^2$, output of $W_u(s)$.
+\end{itemize}
+
+
+\subsection{Q2.5: Generalized Plant Derivation and Analysis}
+
+We build the generalized plant by building the block diagram in MATLAB, and from there connect every part to find $P$. The generalized plant $P$ and the output relations in terms of the exogenous input $w$ and control input $u$ can also be represented via the equation below. $W_T$ is not included since that is an empty matrix.
+
+\begin{equation}
+    \left\{
+    \begin{aligned}
+        z_1 &= W_p v = W_p w + W_p G u, \\
+        z_2 &= W_u u = 0\cdot w + W_u u, \\
+        v   &= w + G u,
+    \end{aligned}
+    \right.
+    \quad \Longrightarrow \quad
+    \left[\begin{array}{c} z_1 \\ z_2 \\ \hline v \end{array}\right]
+    = \underbrace{\left[\begin{array}{c|c}
+        W_p & W_p G \\
+        0_{2\times 2} & W_u \\ \hline
+        I_2 & G
+    \end{array}\right]}_{P(s)}
+    \left[\begin{array}{c} w \\ \hline u \end{array}\right].
+    \label{eq:P_gen}
+\end{equation}
+
+We know that $G, W_p, W_u$ are $2 \times 2$, therefore $P$ is $6 \times 4$. After finding $P$, the state-space can be redefined with new state, input and output variables. With adding the performance weights and disturbances into the plant, the dimensions of the system are changed. Below is shown how the original plant is now changed. The state-space description is:
+\begin{equation}
+\begin{aligned}
+\dot{x} &= A_{5 \times 5}x + B_{5 \times 2}u, \\
+y &= C_{2 \times 5}x + D_{2 \times 2}u,
+\end{aligned}
+\qquad \Longrightarrow \qquad
+\begin{aligned}
+\dot{x}_P &= A_{8 \times 8}x_P + \begin{bmatrix} B_1 & B_2 \end{bmatrix}_{8 \times 4} \begin{bmatrix} w \\ u \end{bmatrix}, \\
+\begin{bmatrix} z \\ v \end{bmatrix} &= \begin{bmatrix} C_1 \\ C_2 \end{bmatrix}_{6 \times 8} x_P
+  + \begin{bmatrix} D_{11} & D_{12} \\ D_{21} & D_{22} \end{bmatrix}_{6 \times 4} \begin{bmatrix} w \\ u \end{bmatrix}.
+\end{aligned}
+\end{equation}
+
+The new generalized plant $P$ has state, input and output vectors:
+\begin{equation}
+x_P = \begin{bmatrix} \Omega \\ \dot{z}_1 \\ z_1 \\ \dot{z}_2 \\ z_2 \\ x_{w_{p11}} \\ x_{w_{u22},a} \\ x_{w_{u22},b} \end{bmatrix} \in \mathbb{R}^{8}, \qquad
+\begin{bmatrix} w \\ u \end{bmatrix} = \begin{bmatrix} w_1 \\ w_2 \\ \beta \\ \tau_e \end{bmatrix} \in \mathbb{R}^{4}, \qquad
+\begin{bmatrix} z \\ v \end{bmatrix} = \begin{bmatrix} z_{p1} \\ z_{p2} \\ z_{u1} \\ z_{u2} \\ v_1 \\ v_2 \end{bmatrix} \in \mathbb{R}^{6}.
+\end{equation}
+
+The first five states are those of the plant $G$. The state $x_{w_{p11}}$ belongs to the first-order weight $w_{p11}$, and $x_{w_{u22},a}$, $x_{w_{u22},b}$ belong to the second-order weight $w_{u22}$. The constant weights $w_{p22}$ and $w_{u11}$ add no states. Running \texttt{minreal(P)} still returns $8$ states, confirming that all $8$ states are minimal with no pole-zero cancellations. The exogenous inputs $w_1$ and $w_2$ are output disturbances on $\Omega$ and $z$, and $u = \begin{bmatrix} \beta & \tau_e \end{bmatrix}^\top$ are the control inputs. The outputs are the weighted performance signals $z_p = W_p v$ and $z_u = W_u u$, and the measured signal $v = Gu + w$ that is fed to the controller. The new corresponding state-space matrices are shown below:
+
+{\small
+\setlength{\arraycolsep}{3.5pt}
+\begin{gather}
+A = \left[\begin{array}{ccccc|ccc}
+-0.4220 & -0.2204  &  0    & -0.2204   &  0     & 0          &  0        &  0        \\
+ 0.02328 & -0.01085 & -0.04 & -0.009574 &  0     & 0          &  0        &  0        \\
+ 0       &  1       &  0    &  0        &  0     & 0          &  0        &  0        \\
+ 0.1455  & -0.05984 &  0    & -0.1651   & -10.82 & 0          &  0        &  0        \\
+ 0       &  0       &  0    &  1        &  0     & 0          &  0        &  0        \\ \hline
+ 1       &  0       &  0    &  0        &  0     & -0.0001885 &  0        &  0        \\
+ 0       &  0       &  0    &  0        &  0     & 0          & -0.0014   & -0.001024 \\
+ 0       &  0       &  0    &  0        &  0     & 0          &  0.0009766 &  0
+\end{array}\right], \\[6pt]
+\begin{bmatrix} B_1 & B_2 \end{bmatrix} = \left[\begin{array}{cc|cc}
+0 & 0 & -0.07988  & -0.009564 \\
+0 & 0 & -0.006722 &  0        \\
+0 & 0 &  0        &  0        \\
+0 & 0 & -0.04202  &  0        \\
+0 & 0 &  0        &  0        \\
+1 & 0 &  0        &  0        \\
+0 & 0 &  0        &  0.25     \\
+0 & 0 &  0        &  0
+\end{array}\right], \qquad
+\begin{bmatrix} D_{11} & D_{12} \\ D_{21} & D_{22} \end{bmatrix} = \left[\begin{array}{cc|cc}
+0.3846 & 0   & 0    & 0     \\
+0      & 0.1 & 0    & 0     \\
+0      & 0   & 0.01 & 0     \\
+0      & 0   & 0    & 0.006 \\ \hline
+1      & 0   & 0    & 0     \\
+0      & 1   & 0    & 0
+\end{array}\right], \\[6pt]
+\begin{bmatrix} C_1 \\ C_2 \end{bmatrix} = \left[\begin{array}{cccccccc}
+0.3846 & 0 & 0   & 0 & 0   & 1.885 & 0        & 0      \\
+0      & 0 & 0.1 & 0 & 0.1 & 0     & 0        & 0      \\
+0      & 0 & 0   & 0 & 0   & 0     & 0        & 0      \\
+0      & 0 & 0   & 0 & 0   & 0     & 0.002766 & 0.2048 \\ \hline
+1      & 0 & 0   & 0 & 0   & 0     & 0        & 0      \\
+0      & 0 & 1   & 0 & 1   & 0     & 0        & 0
+\end{array}\right].
+\end{gather}
+}
+
+In mixed-sensitivity design, disturbances are modelled by generic output disturbances $w$ entering at $v = Gu + w$ rather than physical wind passing through $G_d(s)$. Thus, by designing $W_p$ to force $|S(j\omega)|$ to be tiny at low frequencies ($\|W_p S\|_\infty < 1$), you automatically reject the effect of $G_d(s)V(s)$ ($= y_{\text{dist}}$).
+
+
+\subsection{Q2.6: Weighting Filter Selection ($W_p, W_u$) \& Physical Interpretation}
+
+\begin{equation}
+    W_p(s) = \begin{bmatrix} W_{p11}(s) & 0 \\ 0 & 0.1 \end{bmatrix}, \qquad
+    W_u(s) = \begin{bmatrix} 0.01 & 0 \\ 0 & \dfrac{6 \cdot 10^{-3}s^2 + 7 \cdot 10^{-4}s + 5 \cdot 10^{-5}}{s^2 + 14 \cdot 10^{-4}s + 10^{-6}} \end{bmatrix}.
+    \label{eq:weights}
+\end{equation}
+
+It is interesting to get a visual representation of the weights on the diagonals of $W_p, W_u$ by looking at their Bode plots.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/Q23_sens_weight_bode.png}
+    \caption{Inverse performance weight Bode plot ($|W_{p,ii}^{-1}(j\omega)|$ and $|W_{u,ii}^{-1}(j\omega)|$).}
+    \label{fig:perfweightbode}
+\end{figure}
+% [NOTE: Re-save Q23_sens_weight_bode.png & SensBode_wrt_PerfWeights.png from Part1_MultiVar.m so -80 dB shows!]
+
+In this plot the inverse performance weights are shown from the diagonals. The inverse is taken since that is the relation for the bound on the sensitivity function: $\|W_p S\|_\infty < 1 \implies |S(j\omega)| < \frac{1}{|W_p(j\omega)|}$ (and similarly $\|W_u K S\|_\infty < 1 \implies |KS(j\omega)| < \frac{1}{|W_u(j\omega)|}$). What this basically does is define what values, for which frequencies, the sensitivity function must not exceed when the controller is optimized for. So after we designed a mixed-sensitivity generalized controller it will show the sensitivity function must be below the inverse performance weights. This will be shown later on.
+
+\medskip
+\noindent\textbf{[TODO: Interpret each weight physically and relate to the Part 1.2 design targets \& Table 1 ratings:]}
+
+
+\subsection{Q2.7: Synthesis \& Closed-Loop Analysis}
+
+Calling \texttt{[K, CL, gamma] = hinfsyn(P, 2, 2)} in MATLAB finds the controller $K(s)$ that minimizes the peak gain $\gamma = \left\| \begin{bmatrix} W_p S \\ W_u K S \end{bmatrix} \right\|_\infty$, achieving $\gamma = 0.6210 < 1$. Both the minimal generalized plant $P(s)$ and the synthesized controller $K(s)$ have $8$ states ($\mathrm{order}(K) = \mathrm{order}(P) = 8$), where:
+
+\begin{equation}
+K(s) = \frac{1}{d_K(s)}
+\begin{bmatrix}
+n_{K,11}(s) & n_{K,12}(s) \\
+n_{K,21}(s) & n_{K,22}(s)
+\end{bmatrix}
+\approx \frac{1}{d_K(s)}
+\begin{bmatrix}
+n_{K,11}(s) & 0 \\
+n_{K,21}(s) & 0
+\end{bmatrix},
+\label{eq:Khinf}
+\end{equation}
+with common denominator
+\begin{equation}
+\begin{aligned}
+d_K(s) &= (s + 39.56)\,(s + 0.0001885)\,(s^2 + 0.1115\,s + 0.00769) \\
+       &\quad \cdot (s^2 + 0.04737\,s + 0.04218)\,(s^2 - 0.009966\,s + 11.57),
+\end{aligned}
+\label{eq:dK}
+\end{equation}
+and numerators
+{\small
+\begin{align}
+n_{K,11}(s) &= 1585.5\,(s + 0.5339)\,(s^2 + 0.1523\,s + 0.007791)\,(s^2 - 0.03424\,s + 0.03605)\,(s^2 + 0.1662\,s + 10.85), \\
+n_{K,21}(s) &= 627.7\,(s + 0.141)\,(s^2 + 0.0014\,s + 10^{-6})\,(s^2 + 0.7901\,s + 1.687)\,(s^2 + 0.6437\,s + 10.76).
+\end{align}
+}
+The numerators $n_{K,12}(s)$ and $n_{K,22}(s)$ have gains of order $10^{-12}$ and are numerically zero: the controller does not use the measurement of $z$.
+
+Figure~\ref{fig:mixedsens_K} plots the $2 \times 2$ Bode magnitude response of $K(s)$:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\linewidth]{figures/MixedSens_K.png}
+    \caption{Bode magnitude plot of the optimal $\mathcal{H}_\infty$ controller $K(s)$.}
+    \label{fig:mixedsens_K}
+\end{figure}
+
+This shows the second column sits below $-220~\text{dB}$, confirming $z$ is ignored. Then $K_{11}$ ($\omega_r \rightarrow \beta$) has high gain at low frequencies, thus the blade pitch rejects the steady-state wind here. $K_{21}$ ($\omega_r \rightarrow \tau_e$) drops off at low frequencies, then rises around $0.3~\text{Hz}$. So torque actuation stays near zero at low frequencies (by design) and only kicks in for fast gusts around or above the bandwidth.
+
+Because $\gamma = 0.6210 < 1$, all the frequency bounds from Q2.6 are satisfied, as shown in Figure~\ref{fig:sens_vs_weights}:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\linewidth]{figures/SensBode_wrt_PerfWeights.png}
+    \caption{Closed-loop sensitivity $|S_{11}(j\omega)|$ and control effort $|KS_{21}(j\omega)|$ compared against the inverse performance weight bounds $1/|W_{p11}|$ and $1/|W_{u22}|$.}
+    \label{fig:sens_vs_weights}
+\end{figure}
+
+Both solid closed-loop curves sit strictly underneath their dashed $1/|W|$ ceilings across all frequencies.
+
+At last, we analyse the internal stability of the closed-loop system using the controller through the Generalized Nyquist plot in Figure~\ref{fig:nyquist}:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/Q27_nyquist.png}
+    \caption{Generalized Nyquist plot of $\det(I + L(j\omega))$ (left) and zoomed view around the origin showing $2$ counter-clockwise encirclements (right).}
+    \label{fig:nyquist}
+\end{figure}
+
+Although $G(s)$ is open-loop stable, the controller $K(s)$ introduces $2$ open-loop right-half-plane poles at $s = +0.0050 \pm 3.401j$ (from $d_K(s)$ in~\eqref{eq:dK}) without unstable pole-zero cancellations in the transfer function $L = -GK$. Therefore, by the Generalized Nyquist Criterion ($Z = N + P_{\text{ol}}$), closed-loop stability ($Z = 0$) requires $N = -2$ clockwise encirclements or equivalently $2$ counter-clockwise encirclements of $(0, 0)$. Figure~\ref{fig:nyquist} clearly shows that the positive frequency (solid line) loop and negative frequency (dashed line) loop each encircle the origin once counter-clockwise, thus all closed-loop poles are in the open LHP, proving the system is internally stable.
+
+\subsection{Q2.8: Time-Domain Comparison: MIMO $H_\infty$ vs.\ SISO Controller}
+
+% =========================================================================
+\section{Part 1.3: Fixed-Structure MIMO Control Design}
+% =========================================================================
+
+\subsection{Q3.1: Closed-Loop Generalized Plant for Structured Synthesis}
+
+In MATLAB  \texttt{hinfsyn} takes an open-loop generalized plant $P(s)$ ($6 \times 4$) with $[w;\, u] \mapsto [z_1;\, z_2;\, v]$, making an unstructured full-order controller. To obtain a practical fixed-order controller, \texttt{hinfstruct} instead connects the controller directly into the feedback loop using the same performance weights $W_p(s)$ and $W_u(s)$ defined in Q2.6~\eqref{eq:weights}. By tuning fixed parameters $\theta$ inside a predefined controller block $K_{\text{struct}}(s, \theta)$, the $4 \times 2$ closed-loop generalized transfer function mapping $w \mapsto [z_1;\, z_2]$ is formed as:
+\begin{equation}
+    N(s, \theta) = \mathcal{F}_l\big(P,\, K_{\text{struct}}\big) = P_{11} + P_{12} K_{\text{struct}} (I - P_{22} K_{\text{struct}})^{-1} P_{21} = \begin{bmatrix} W_p\,S \\ W_u\,K_{\text{struct}}\,S \end{bmatrix},
+    \label{eq:N_struct}
+\end{equation}
+where $S(s, \theta) = \big(I - G(s)K_{\text{struct}}(s, \theta)\big)^{-1}$. The $\mathcal{H}_\infty$ optimization then solves $\min_\theta \|N(s, \theta)\|_\infty$ subject to closed-loop internal stability.
+\subsection{Q3.2: Inspecting $K_{\text{hinf}}$ and Selecting a Parametric Structure}
+
+Figure~\ref{fig:Q32_bode_K} shows the bode magnitude plots of all four channels of our controller $K_{\text{hinf}}$ created in Q2 (Eq.~\ref{eq:Khinf}) with infinite norms:
+
+\begin{align*}
+\|K_{11}\|_{\infty} &= 9.22 \times 10^{4} \text{ } (+99.3\text{ dB}), &
+\|K_{21}\|_{\infty} &= 3.14 \times 10^{3} \text{ } (+69.9\text{ dB}), \\
+\|K_{12}\|_{\infty} &= 1.93 \times 10^{-12} \text{ } (-234.3\text{ dB}), &
+\|K_{22}\|_{\infty} &= 3.17 \times 10^{-11} \text{ } (-210.0\text{ dB}).
+\end{align*}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/Q32_Bode_Plots_K.png}
+    \caption{Bode magnitude plots of all four input--output channels of the full-order $\mathcal{H}_\infty$ controller $K_{\text{hinf}}(s)$ from Q2.}
+    \label{fig:Q32_bode_K}
+\end{figure}
+
+The right column ($K_{12}$ and $K_{22}$) has a peak gain of order $10^{-12}$ ($\le -220\text{ dB}$), thus $K_{\text{hinf}}(s)$ ignores the second input channel and relies only on the first in put channel. Therefore we can ignore tower-top displacement $z$ and set $K_{12}(s) = 0$ and $K_{22}(s) = 0$, making $K_{\text{struct}}(s)$ a single-input two-output ($2 \times 1$) controller driven by generator speed $\omega_r$. \\
+
+Next, we parameterize the first-column channels. Channel $K_{11}$ starts flat at $\approx 99\text{ dB}$ until a real pole at $\approx 2 \times 10^{-4}\text{ rad/s}$ bends the curve downward into a steady $-20\text{ dB/dec}$ slope (near-integrator action). A real zero at $\approx 0.04\text{ rad/s}$ then bends the slope upward by $+20\text{ dB/dec}$, flattening the gain (proportional term). Around $0.2\text{ rad/s}$, a complex zero and pole push the curve down and up, followed by another complex zero and lightly damped complex pole around $3.4\text{ rad/s}$ (the tower resonance). Finally, a real pole around $25\text{ rad/s}$ bends the flat gain downward by $-20\text{ dB/dec}$ so high-frequency sensor noise rolls off. This can be parameterized as a PI controller in series with two 2nd-order filters (for the dips/peaks) and a high-frequency roll-off. \\
+
+The $K_{21}$ channel starts around $\approx 35\text{ dB}$, where a real pole at $\approx 2 \times 10^{-4}\text{ rad/s}$ bends the curve downward by $-20\text{ dB/dec}$ into a slight initial drop. A complex zero pair at $\approx 10^{-3}\text{ rad/s}$ pulls it into a smooth dip around $\approx 23\text{ dB}$ and bends the slope upward into a steady $+20\text{ dB/dec}$ climb from $10^{-3}$ to $0.1\text{ rad/s}$. Next, a complex pole pair around $0.2\text{ rad/s}$ pushes the gain up to a broad peak of $\approx 70\text{ dB}$ before bending the slope downward into a sharp drop to $\approx 19\text{ dB}$ around $1.5\text{ rad/s}$. Further on, a complex zero pair at $1.5\text{ rad/s}$ levels the curve out, followed by a lightly damped complex pole pair creating a spike at $3.4\text{ rad/s}$, and finally a real pole around $25\text{ rad/s}$ rolling off the high frequencies. This can best be parameterized as a bandpass filter (low-frequency complex zero pair + bandwidth complex pole pair) in series with a high-frequency zero-pole resonance and a roll-off pole. Now we can define our simplified new fixed-structure controller as:
+
+\begin{equation}
+K_{\text{struct}}(s) =
+\begin{bmatrix}
+K_{p1} + \dfrac{K_{i1}}{s} + \dfrac{K_{d1}s}{T_{f1}s + 1} & 0 \\[3.5mm]
+\dfrac{s}{T_{w3}s + 1}\!\left(K_{p3} + \dfrac{K_{d3}s}{T_{f3}s + 1}\right) & 0
+\end{bmatrix}
+=
+\begin{bmatrix}
+\dfrac{723.2\,s^2 - 750.8\,s + 32.28}{19.32\,s^2 + s} & 0 \\[3.5mm]
+\dfrac{3.802 \cdot 10^4\,s^2 + 1.163 \cdot 10^5\,s}{626.2\,s^2 + 52.31\,s + 1} & 0
+\end{bmatrix}
+\label{eq:K_struct}
+\end{equation}
+
+
+
+\subsection{Q3.3: Structured Controller Synthesis Results}
+
+In MATLAB we run \texttt{hinfstruct} with \texttt{RandomStart = 20} (and \texttt{rng(0)}) because this is a non-convex, non-smooth optimization that can get trapped in local minima. We obtain a peak gain of $\gamma = \left\lVert N \right\rVert_\infty = 1.0120 > 1$ and the tuned parameters can be seen in Eq.~\ref{eq:K_struct}. Thus we obtained a 4-state controller (PID + washout-PD) without any unstable poles.
+
+\medskip
+Since the controller has fewer degrees of freedom, the worst-case peak gain slightly exceeds the bound of 1. However, the closed loop is internally stable, while blade pitch ($K_{11}$) still handles slow steady-state wind changes, generator torque ($K_{21}$) absorbs fast gusts electrically without rocking the platform, and we only cut tower displacement ($z$), which was already unused ($\sim 10^{-12}$), and 4 states that were just narrowband resonant spikes.
+
+\subsection{Q3.4: Disturbance Rejection Simulation Comparison}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/Q34_dist_rej_step_response.png}
+    \caption{Closed-loop step disturbance response to a $1\text{ m/s}$ wind speed step ($V$) comparing the full-order $\mathcal{H}_\infty$ controller (Q2) and the fixed-structure controller (Q3).}
+    \label{fig:Q34_step}
+\end{figure}
+
+As shown in Figure~\ref{fig:Q34_step}, both controllers perform almost identically when controlling the generator speed ($\omega_r$). Both have an initial peak of $0.048\text{ rad/s}$ while settling within ten seconds to the specification band of $\pm 0.01\text{ rad/s}$. The tower-top displacement ($z$) of the fixed-structure controller has a larger initial deviation because it lacks the notch/resonant filters from the full-state controller, but settles towards the same steady-state offset of $-0.23\text{ m}$. \\
+
+The blade pitch ($\beta$) of the structured controller briefly goes to zero before settling at $2.75^\circ$, the same as the full-order controller. To compensate for the slow initial pitch action, the fixed-structure controller uses a higher transient torque ($\tau_e$), which remains within reasonable (physical) limits. Both controllers, however, return to $\Delta\tau_e(\infty) = 0\text{ Nm}$ at steady state.
+
+\subsection{Q3.5: Sensitivity $S$ and Complementary Sensitivity $T$ Comparison}
+
+Table~\ref{tab:ST_norms} and Figure~\ref{fig:Q35_ST} compare the peak $\mathcal{H}_\infty$ norms and singular value frequency responses of the sensitivity $S(j\omega)$ and complementary sensitivity $T(j\omega)$ for the full-order $\mathcal{H}_\infty$ controller (Q2) and the fixed-structure controller (Q3).
+
+\begin{table}[H]
+    \centering
+    \caption{Peak $\mathcal{H}_\infty$ norms of $S$, $S_{11}$, and $T$ for the full-order and fixed-structure controllers.}
+    \label{tab:ST_norms}
+    \begin{tabular}{lccc}
+        \toprule
+        \textbf{Controller} & $\|S\|_\infty$ & $\|S_{11}\|_\infty$ & $\|T\|_\infty$ \\
+        \midrule
+        Full $\mathcal{H}_\infty$ ($8$ states) & $3.1713$ & $1.0630$ & $3.1697$ \\
+        Fixed-structure ($4$ states) & $3.1714$ & $1.0422$ & $2.9027$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/Q35_sens_comp_sens.png}
+\caption{Singular value plots of sensitivity $S(j\omega)$ (top) and complementary sensitivity $T(j\omega)$ (bottom) comparing the full-order $\mathcal{H}_\infty$ controller (Q2) and the fixed-structure controller (Q3).}
+    \label{fig:Q35_ST}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Peak $\mathcal{H}_\infty$ norms:} Virtually identical $\|S\|_\infty$ ($3.1714$ vs.\ $3.1713$), slightly lower $\|S_{11}\|_\infty$ ($1.0422$ vs.\ $1.0630$) and $\|T\|_\infty$ ($2.9027$ vs.\ $3.1697$) for fixed-structure.
+    \item \textbf{Low-frequency $S(j\omega)$:} Flat $\bar{\sigma}(S) \approx +5\text{ dB}$ for both (weakly weighted $z$); $-20\text{ dB/dec}$ roll-off in $\underline{\sigma}(S)$ ($\omega_r$), flattening at $-90\text{ dB}$ for full-order (shifted pole) vs.\ continuing downward for fixed-structure (exact integrator).
+    \item \textbf{Mid-frequency peaks:} Broader $\bar{\sigma}(S)$ bulge around $0.20\text{ rad/s}$ for full-order vs.\ lower mid-band sensitivity peaking at the $3.3\text{ rad/s}$ tower resonance for fixed-structure.
+    \item \textbf{Complementary sensitivity $T(j\omega)$:} Close low-frequency match, lower dip between $0.2\text{--}1\text{ rad/s}$ for fixed-structure, and $-40\text{ dB/dec}$ high-frequency roll-off for full-order vs.\ $-20\text{ dB/dec}$ for fixed-structure.
+\end{itemize}
+
+\subsection{Q3.6: Method Comparison and Controller Preference}
+
+% =========================================================================
+\section{Conclusion}
+% =========================================================================
+
+% =========================================================================
+\section*{Use of AI Statement}
+% =========================================================================
+
+% =========================================================================
+\begin{thebibliography}{9}
+    \bibitem{ref1} 
+    \bibitem{ref2} 
+\end{thebibliography}
+
+\end{document}
+```
