@@ -71,6 +71,7 @@ Sum_con    = sumblk('v = y_nom + w', 2);
 P_con_hinf = connect(G_con, Wp_con, Wu_con, K_con, Sum_con, {'w'}, {'z1','z2'});
 
 % Structured H-infinity synthesis
+rng(0);
 opt = hinfstructOptions('Display', 'final', 'RandomStart', 20);
 [N_mimo_struct, gam] = hinfstruct(P_con_hinf, opt);
 gam
@@ -89,8 +90,14 @@ K_mimo_struct = [Kp1 + Ki1/s + (Kd1*s)/(Tf1*s + 1),  0;
     Kp3 + (Kd3*s)/(Tf3*s + 1),          0];
 K_mimo_struct
 
-figure; bodemag(K_mimo_struct, {1e-5, 1e3}); grid on;   % 2x2 grid of |K_ij(jw)|
-title('Fixed-structure H_\infty controller K_{mimo\_struct}');
+[K_hinf, ~, ~] = hinfsyn(P, 2, 2);
+K_hinf_peak = [getPeakGain(K_hinf(1,1)), getPeakGain(K_hinf(1,2)); ...
+               getPeakGain(K_hinf(2,1)), getPeakGain(K_hinf(2,2))]
+figure; tiledlayout(2, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+nexttile; bodemag(K_hinf(1,1), {1e-4, 1e2}); grid on; title('K_{11} (\omega_r \rightarrow \beta)'); ylim([10 105]);
+nexttile; bodemag(K_hinf(1,2), {1e-4, 1e2}); grid on; title('K_{12} (z \rightarrow \beta)');        ylim([-320 -200]);
+nexttile; bodemag(K_hinf(2,1), {1e-4, 1e2}); grid on; title('K_{21} (\omega_r \rightarrow \tau_e)'); ylim([10 105]);
+nexttile; bodemag(K_hinf(2,2), {1e-4, 1e2}); grid on; title('K_{22} (z \rightarrow \tau_e)');        ylim([-320 -200]);
 
-figure;
+figure
 simWind(FWT, K_mimo_struct, 'step')
