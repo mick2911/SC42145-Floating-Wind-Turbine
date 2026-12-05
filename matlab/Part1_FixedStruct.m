@@ -54,9 +54,10 @@ Kp1 = realp('Kp1', 1);  Ki1 = realp('Ki1', 1);
 Kd1 = realp('Kd1', 1);  Tf1 = realp('Tf1', 1);  Tf1.Minimum = 1e-3;
 Kp3 = realp('Kp3', 1);  Kd3 = realp('Kd3', 1);
 Tf3 = realp('Tf3', 1);  Tf3.Minimum = 1e-3;
+Tw3 = realp('Tw3', 1);  Tw3.Minimum = 1e-3;
 
-C_struct1 = Kp1 + Ki1/s + (Kd1*s)/(Tf1*s + 1);   % Omega -> beta
-C_struct3 = Kp3 + (Kd3*s)/(Tf3*s + 1);           % Omega -> tau_e
+C_struct1 = Kp1 + Ki1/s + (Kd1*s)/(Tf1*s + 1);                  % Omega -> beta
+C_struct3 = (s/(Tw3*s + 1)) * (Kp3 + (Kd3*s)/(Tf3*s + 1));      % Omega -> tau_e (washout + PD)
 
 K_struct = [C_struct1  0;
             C_struct3  0];   
@@ -84,10 +85,11 @@ Tf1 = N_mimo_struct.Blocks.Tf1.Value;
 Kp3 = N_mimo_struct.Blocks.Kp3.Value;
 Kd3 = N_mimo_struct.Blocks.Kd3.Value;
 Tf3 = N_mimo_struct.Blocks.Tf3.Value;
-table(Kp1, Ki1, Kd1, Tf1, Kp3, Kd3, Tf3)
+Tw3 = N_mimo_struct.Blocks.Tw3.Value;
+table(Kp1, Ki1, Kd1, Tf1, Kp3, Kd3, Tf3, Tw3)
 
-K_mimo_struct = [Kp1 + Ki1/s + (Kd1*s)/(Tf1*s + 1),  0;
-    Kp3 + (Kd3*s)/(Tf3*s + 1),          0];
+K_mimo_struct = [Kp1 + Ki1/s + (Kd1*s)/(Tf1*s + 1),                 0;
+                 (s/(Tw3*s + 1)) * (Kp3 + (Kd3*s)/(Tf3*s + 1)),     0];
 K_mimo_struct
 
 [K_hinf, ~, ~] = hinfsyn(P, 2, 2);
