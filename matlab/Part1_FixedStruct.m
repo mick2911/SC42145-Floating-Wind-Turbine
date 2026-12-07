@@ -138,9 +138,8 @@ T_struct = feedback(L_struct, eye(2));
 
 % Print peak norms
 ST_norms = table([norm(S_hinf,inf); norm(S_struct,inf)], ...
-                 [norm(S_hinf(1,1),inf); norm(S_struct(1,1),inf)], ...
                  [norm(T_hinf,inf); norm(T_struct,inf)], ...
-    'VariableNames', {'norm_S', 'norm_S11', 'norm_T'}, 'RowNames', {'Full_Hinf', 'Fixed_struct'})
+    'VariableNames', {'norm_S', 'norm_T'}, 'RowNames', {'Full_Hinf', 'Fixed_struct'})
 
 w_st   = logspace(-5, 2, 2000);
 sv_S_h = 20*log10(sigma(S_hinf,   w_st));   sv_T_h = 20*log10(sigma(T_hinf,   w_st));
