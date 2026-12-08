@@ -49,8 +49,8 @@ title('Pole-zero map of G (MIMO: poles and transmission zeros)');
 % design W_p 
 
 s = tf('s')
-w_b11 = 0.3; % desired closed-loop bandwith
-A_11 = 1/1000; % desired low-freq distrubance attenuation
+w_b11 = 0.3*2*pi; % desired closed-loop bandwith
+A_11 = 1/10000; % desired low-freq distrubance attenuation
 M_11 = 2.6; % desired H-inf norm
 
 w_p11 = (s/M_11 + w_b11)/(s + w_b11*A_11);
@@ -87,10 +87,11 @@ Sum = sumblk('v = w + y', 2);     % v = w + G u, as in the slide
 %
 P = connect(Gc, Wp_blk, Wu_blk, Sum, {'w','u'}, {'zp','zu','v'});
 P.StateName(6:8) = {'x_wp11','x_wu22a','x_wu22b'};
-P
+minreal(P)
 
 size(P)        % 6 outputs [z1; z2; v], 4 inputs [w; u]
 order(P)       % expect 5 (G) + 1 (w_p11) + 2 (w_u22) = 8 states
+P_tf = minreal(zpk(P))            % 6x4 matrix of transfer functions
 
 %% Q7: H-infinity controller and generalized Nyquist plot
 [K, CL, gamma] = hinfsyn(P, 2, 2);   % 2 measurements (v), 2 controls (u)
@@ -99,10 +100,9 @@ gamma                                 % < 1 -> all weighted specs met
 order(K)                              % controller states
 order(P)                              % generalized plant states
 
-
-figure; bodemag(K, {1e-5, 1e3}); grid on;   % 2x2 grid of |K_ij(jw)|
+figure; h = bodeplot(K);
+setoptions(h, 'PhaseVisible','off', 'XLim',{[1e-5 1e4]}, 'YLim',{[-320 100]}, 'Grid','on');
 title('Optimal H_\infty controller K');
-hsvd(K)                            % Hankel singular values: how many states really matter
 
 
 L = minreal(-G*K);                             % slide convention v = w + G u  ->  L = -G K
@@ -130,20 +130,38 @@ legend('|S_{11}|', '1/|w_{P11}|', ...
     'Location', 'southeast')
 
 % det(I + L(jw)) over frequency
-w   = logspace(-6, 4, 20000);
+w   = sort(unique([logspace(-5, 3, 4000), linspace(3.2, 3.6, 4000), linspace(0.18, 0.22, 1000)]));
 Ljw = freqresp(L, w);
 d   = zeros(size(w));
 for k = 1:numel(w)
     d(k) = det(eye(2) + Ljw(:,:,k));
 end
 
-figure; hold on; grid on;
-plot(real(d),  imag(d), 'b');         % omega > 0
-plot(real(d), -imag(d), 'b--');       % omega < 0 (mirror image)
-plot(0, 0, 'r+', 'MarkerSize', 12, 'LineWidth', 2);
-axis([-5 2 -2 2]); axis square;
+figure;
+light_blue = [0.00 0.60 0.88];
+
+subplot(1, 2, 1); hold on; grid on;
+plot(real(d),  imag(d), 'b-', 'LineWidth', 1.5);
+plot(real(d), -imag(d), '--', 'Color', light_blue, 'LineWidth', 1.4);
+plot(0, 0, 'r+', 'MarkerSize', 10, 'LineWidth', 2.0);
 xlabel('Re'); ylabel('Im');
-title('Generalized Nyquist plot: det(I + L(j\omega))');
+title('Generalized Nyquist plot');
+legend('\omega \geq 0', '\omega < 0', 'Origin (0,0)', 'Location', 'northwest');
+xlim([-50, 200]); ylim([-150, 150]);
+
+subplot(1, 2, 2); hold on; grid on;
+plot(real(d),  imag(d), 'b-', 'LineWidth', 1.5);
+plot(real(d), -imag(d), '--', 'Color', light_blue, 'LineWidth', 1.4);
+plot(0, 0, 'r+', 'MarkerSize', 10, 'LineWidth', 2.0);
+idx_arr = find(abs(d) < 3 & w > 1.5, 1, 'first');
+if ~isempty(idx_arr) && idx_arr < numel(d)
+    quiver(real(d(idx_arr)), imag(d(idx_arr)), ...
+        real(d(idx_arr+5) - d(idx_arr)), imag(d(idx_arr+5) - d(idx_arr)), ...
+        0, 'b', 'LineWidth', 1.6, 'MaxHeadSize', 2, 'HandleVisibility', 'off');
+end
+xlabel('Re'); ylabel('Im');
+title('Zoomed around origin');
+xlim([-25, 15]); ylim([-20, 20]);
 
 % Checks
 unstable_poles_K = sum(real(pole(K)) > 0)   % open-loop RHP poles of L (G is stable)
