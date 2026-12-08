@@ -117,6 +117,7 @@ if isfinite(Wcg)                                    % gain margin: distance from
     text(Wcg, -GmdB/2, sprintf('  GM = %.1f dB', GmdB));
 end
 ylabel('Magnitude (dB)');
+
 legend('show', 'Location', 'southwest');
 
 % --- Phase of L ---
@@ -136,9 +137,35 @@ xlabel('Frequency (rad/s)'); ylabel('Phase of L (deg)');
 legend('L', 'Location', 'best');
 
 linkaxes([ax1 ax2], 'x');
-sgtitle(sprintf('GM = %.1f dB,  PM = %.1f°,  \\omega_c = %.3f,  \\omega_B = %.3f,  \\omega_{BT} = %.3f rad/s', ...
-    GmdB, Pm, wc, wB, wBT));
+%sgtitle(sprintf('GM = %.1f dB,  PM = %.1f°,  \\omega_c = %.3f,  \\omega_B = %.3f,  \\omega_{BT} = %.3f rad/s', ...
+%    GmdB, Pm, wc, wB, wBT));
 
 figure;
 simWind(FWT, K, 'step')
 
+
+%% Q1.3: Settling time (omega_r within +-0.01 rad/s)
+t   = 0:0.01:600;                          % time vector (s)
+y   = step(minreal(S*Gd_siso), t);         % omega_r after a 1 m/s wind step
+idx = find(abs(y) > 0.01, 1, 'last');      % last moment outside the +-0.01 band
+ts  = t(idx + 1);                          % settling time
+fprintf('Settling time: %.1f s\n', ts);
+%% Peak sensitivity Ms
+[Ms, wMs] = norm(S, inf);     % Ms = max |S(jw)|, wMs = frequentie van die piek
+fprintf('Ms = %.2f (%.2f dB) at w = %.3f rad/s\n', Ms, 20*log10(Ms), wMs);
+
+%% Q1.4: Wind -> omega_r with and without control
+Gd_ol = Gd_siso;               % zonder regeling:  omega_r = Gd * V
+Gd_cl = minreal(S*Gd_siso);    % met regeling:     omega_r = S * Gd * V
+
+% 1) Frequentiedomein
+figure;
+bodemag(Gd_ol, Gd_cl, {1e-3, 1e2}); grid on;
+legend('Without control (G_d)', 'With control (S G_d)', 'Location', 'southwest');
+title('Wind speed to generator speed');
+
+% 2) Tijdsdomein: stap van 1 m/s in de wind
+figure;
+step(Gd_ol, Gd_cl, 300); grid on;
+legend('Without control', 'With control', 'Location', 'east');
+title('Generator speed after a 1 m/s wind step');
