@@ -103,6 +103,22 @@ nexttile; bodemag(K_hinf(1,2), {1e-4, 1e2}); grid on; title('K_{12} (z \rightarr
 nexttile; bodemag(K_hinf(2,1), {1e-4, 1e2}); grid on; title('K_{21} (\omega_r \rightarrow \tau_e)'); ylim([10 105]);
 nexttile; bodemag(K_hinf(2,2), {1e-4, 1e2}); grid on; title('K_{22} (z \rightarrow \tau_e)');        ylim([-320 -200]);
 
+
+%% Q3.2: Compare structured MIMO controller with full-order H_inf controller
+w = {1e-4, 1e2};
+figure; tiledlayout(2, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
+
+nexttile;
+bodemag(K_hinf(1,1), 'bl--', K_mimo_struct(1,1), 'r-', w); grid on;
+title('K_{11} (\omega_r \rightarrow \beta)');
+legend('H_\infty full-order', 'Structured (PID)', 'Location', 'best');
+
+nexttile;
+bodemag(K_hinf(2,1), 'b--', K_mimo_struct(2,1), 'r-', w); grid on;
+title('K_{21} (\omega_r \rightarrow \tau_e)');
+legend('H_\infty full-order', 'Structured (PID + washout)', 'Location', 'best');
+
+
 %% Q3.4: Step wind disturbance comparison (Full H_inf vs. Fixed-structure)
 % Closed-loop interconnection from wind V to [omega_r; z; beta; tau_e] via LFT
 P_wind = [eye(2), zeros(2); zeros(2), eye(2); eye(2), zeros(2)] * [FWT(:, [3 1 2]); zeros(2,1), eye(2)];

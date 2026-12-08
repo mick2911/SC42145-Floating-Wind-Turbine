@@ -167,5 +167,13 @@ xlim([-25, 15]); ylim([-20, 20]);
 unstable_poles_K = sum(real(pole(K)) > 0)   % open-loop RHP poles of L (G is stable)
 isstable(feedback(L, eye(2)))               % 1 -> closed loop internally stable
 
+%% K_SISO
+s  = tf('s');
+K_SISO  = 5.5 + 1.2/s + 12*s/(0.04*s + 1);   % PI with filtered derivative
+
 figure;
-simWind(FWT, K, 'step')
+simWind(FWT, K, 'step');
+hold on
+simWind(FWT, K_SISO, 'step');
+legend('K_MIMO', 'K\_SISO')
+xlim([0,600])
