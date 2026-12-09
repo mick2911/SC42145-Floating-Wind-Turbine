@@ -62,7 +62,7 @@ Wu = [0.01  0; 0  w_u22]; % input performance weights
 Wt = []; %empty weight no restrictions given in assignment
 
 figure;
-bodemag(1/w_p11, 'b', 1/Wu(2,2), 'r', tf(1/0.1), 'b--', tf(1/0.01), 'r--');
+bodemag(1/w_p11, 'b', 1/Wu(2,2), 'r', tf(1/0.1), 'b--', tf(1/0.01), 'r--', {1e-6, 1e2});
 grid on;
 legend('1/|w_{P11}| (bound on S_{11})', '1/|w_{u22}| (bound on KS, \tau_e)', ...
     '1/|w_{P22}| (bound on S_{22})', '1/|w_{u11}| (bound on KS, \beta)', ...
@@ -87,7 +87,7 @@ Sum = sumblk('v = w + y', 2);     % v = w + G u, as in the slide
 %
 P = connect(Gc, Wp_blk, Wu_blk, Sum, {'w','u'}, {'zp','zu','v'});
 P.StateName(6:8) = {'x_wp11','x_wu22a','x_wu22b'};
-minreal(P)
+P = minreal(P)
 
 size(P)        % 6 outputs [z1; z2; v], 4 inputs [w; u]
 order(P)       % expect 5 (G) + 1 (w_p11) + 2 (w_u22) = 8 states
@@ -110,7 +110,7 @@ S = feedback(eye(2), L)
 KS = minreal(K*S);                 % w -> u   (u = K v, v = S w)
 
 
-w   = logspace(-5, 2, 2000);
+w   = logspace(-6, 2, 2000);
 mag = @(sys) 20*log10(squeeze(abs(freqresp(sys, w))));
 c   = lines(2);
 
@@ -122,7 +122,7 @@ plot(w, mag(1/Wu(2,2)),  '--', 'Color', c(2,:))
 hold off
 
 set(gca, 'XScale', 'log')
-xlim([w(1) w(end)]); ylim([-80 60])
+xlim([w(1) w(end)]); ylim([-90 60])
 grid on
 xlabel('Frequency (rad/s)'); ylabel('Magnitude (dB)')
 legend('|S_{11}|', '1/|w_{P11}|', ...
@@ -175,5 +175,5 @@ figure;
 simWind(FWT, K, 'step');
 hold on
 simWind(FWT, K_SISO, 'step');
-legend('K_MIMO', 'K\_SISO')
+legend('K_{MIMO}', 'K_{SISO}')
 xlim([0,600])

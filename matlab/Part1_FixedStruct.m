@@ -109,14 +109,14 @@ w = {1e-4, 1e2};
 figure; tiledlayout(2, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
 
 nexttile;
-bodemag(K_hinf(1,1), 'bl--', K_mimo_struct(1,1), 'r-', w); grid on;
+bodemag(K_hinf(1,1), 'b--', K_mimo_struct(1,1), 'r-', w); grid on;
 title('K_{11} (\omega_r \rightarrow \beta)');
 legend('H_\infty full-order', 'Structured (PID)', 'Location', 'best');
 
 nexttile;
 bodemag(K_hinf(2,1), 'b--', K_mimo_struct(2,1), 'r-', w); grid on;
 title('K_{21} (\omega_r \rightarrow \tau_e)');
-legend('H_\infty full-order', 'Structured (PID + washout)', 'Location', 'best');
+legend('H_\infty full-order', 'Structured (PD + washout)', 'Location', 'best');
 
 
 %% Q3.4: Step wind disturbance comparison (Full H_inf vs. Fixed-structure)
